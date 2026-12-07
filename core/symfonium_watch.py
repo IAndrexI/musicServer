@@ -100,8 +100,8 @@ class SymfoniumWatchManager:
         jf_url = self._jellyfin_url()
         headers = {
             "X-Emby-Authorization": (
-                'MediaBrowser Client="Symfonium", Device="Samsung Galaxy Watch", '
-                'DeviceId="musicserver-symfonium-watch", Version="1.0.0"'
+                'MediaBrowser Client="ProtuSound", Device="Samsung Galaxy Watch", '
+                'DeviceId="protusound-symfonium-watch", Version="1.0.0"'
             )
         }
         try:

@@ -104,7 +104,7 @@ export function MusicHubPage() {
       if (jRes.ok) setJfCfg((await jRes.json()) as JellyfinConfig);
       if (wRes.ok) setSymf((await wRes.json()) as SymfoniumStatus);
     } catch {
-      setMessage('Could not reach musicServer backend API.');
+      setMessage('Could not reach ProtuSound backend API.');
     }
   }
 
@@ -192,9 +192,12 @@ export function MusicHubPage() {
 
   return (
     <div style={{ padding: '1.5rem', maxWidth: 1100, margin: '0 auto', color: '#e2e8f0' }}>
-      <h1 style={{ fontSize: '1.75rem', fontWeight: 700, marginBottom: '0.25rem' }}>MusicServer Hub</h1>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '0.25rem' }}>
+        <img src="/static/protusound-logo.png" alt="ProtuSound" style={{ width: 42, height: 42, borderRadius: 8 }} />
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: 0 }}>ProtuSound Hub</h1>
+      </div>
       <p style={{ color: '#94a3b8', marginBottom: '1rem' }}>
-        2-Service Stack: Jellyfin + MusicServer (Integrated Soulseek, 4-Source Taste Sync &amp; Symfonium Galaxy Watch)
+        2-Service Stack: Jellyfin + ProtuSound (Integrated Soulseek, 4-Source Taste Sync &amp; Symfonium Galaxy Watch)
       </p>
 
       {message && (

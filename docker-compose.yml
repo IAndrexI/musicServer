@@ -1,4 +1,4 @@
-# musicServer: 2-Service Stack (Jellyfin + MusicServer with Integrated Soulseek)
+# ProtuSound: 2-Service Stack (Jellyfin + ProtuSound with Integrated Soulseek)
 services:
   jellyfin:
     image: jellyfin/jellyfin:latest
@@ -13,9 +13,9 @@ services:
       - ./jellyfin/cache:/cache
     restart: unless-stopped
 
-  musicserver:
+  protusound:
     build: .
-    container_name: musicserver
+    container_name: protusound
     depends_on:
       - jellyfin
     environment:
@@ -30,7 +30,7 @@ services:
       - SLSKD_SLSK_USERNAME=${SLSKD_SLSK_USERNAME:-}
       - SLSKD_SLSK_PASSWORD=${SLSKD_SLSK_PASSWORD:-}
     ports:
-      - "8008:8008"   # musicServer WebUI & OpenSubsonic (/rest)
+      - "8008:8008"   # ProtuSound WebUI & OpenSubsonic (/rest)
       - "8888:8888"   # Spotify OAuth callback
       - "50300:50300" # Integrated Soulseek P2P listen port
     volumes:
@@ -39,7 +39,7 @@ services:
       - ./config:/app/config
       - ./logs:/app/logs
       - ./playlists:/app/Playlists
-      - musicserver_data:/app/data
+      - protusound_data:/app/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "--max-time", "5", "http://localhost:8008/api/startup-status"]
@@ -49,5 +49,5 @@ services:
       start_period: 60s
 
 volumes:
-  musicserver_data:
+  protusound_data:
     driver: local

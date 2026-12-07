@@ -1,6 +1,6 @@
 {
-    "name": "SoulSync",
-    "short_name": "SoulSync",
+    "name": "ProtuSound",
+    "short_name": "ProtuSound",
     "description": "Music download & sync app — playlists, watchlist, library management.",
     "start_url": "../",
     "scope": "../",

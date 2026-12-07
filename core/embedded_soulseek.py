@@ -124,7 +124,7 @@ class EmbeddedSoulseekManager:
                 "ip_address": emb["host"],
                 "authentication": {
                     "api_keys": {
-                        "musicserver": {
+                        "protusound": {
                             "key": api_key,
                             "role": "readwrite",
                             "cidr": "127.0.0.1/32,::1/128",

@@ -1,0 +1,17 @@
+remote_configuration: false
+directories:
+  downloads: C:\Users\Andre\.gemini\antigravity\scratch\musicServer\scrap\test-tmp\pytest-of-Andre\pytest-2\test_embedded_soulseek_generat0\downloads
+  incomplete: C:\Users\Andre\.gemini\antigravity\scratch\musicServer\scrap\test-tmp\pytest-of-Andre\pytest-2\test_embedded_soulseek_generat0\downloads\.incomplete
+shares:
+  directories: []
+soulseek:
+  listen_port: 50300
+web:
+  port: 5030
+  ip_address: 127.0.0.1
+  authentication:
+    api_keys:
+      protusound:
+        key: 207c2762910bd1876fc3f213d4abf2d3d0f38d457785feb2a8bf87ee68f91912
+        role: readwrite
+        cidr: 127.0.0.1/32,::1/128

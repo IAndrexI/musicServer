@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>SoulSync - Music Sync & Manager</title>
+    <title>ProtuSound - Music Sync & Manager</title>
     <meta name="soulsync-url-base" content="{{ request.script_root }}">
     <meta name="soulsync-build" content="{{ soulsync_build }}">
     <script src="{{ url_for('static', filename='url-base.js', v=static_v) }}"></script>
@@ -267,7 +267,7 @@
             <!-- PIN Entry (default view) -->
             <div id="launch-pin-entry">
                 <div class="launch-pin-icon">🔒</div>
-                <h2 class="launch-pin-title">SoulSync is Locked</h2>
+                <h2 class="launch-pin-title">ProtuSound is Locked</h2>
                 <p class="launch-pin-subtitle">Enter your PIN to continue</p>
                 <input type="password" id="launch-pin-input" class="launch-pin-input" maxlength="20" placeholder="PIN" inputmode="numeric"
                     autocomplete="off">
@@ -297,7 +297,7 @@
             <!-- Sign-in view -->
             <div id="login-entry">
                 <div class="launch-pin-icon">🔐</div>
-                <h2 class="launch-pin-title">Sign in to SoulSync</h2>
+                <h2 class="launch-pin-title">Sign in to ProtuSound</h2>
                 <p class="launch-pin-subtitle">Enter your account name and password</p>
                 <!-- a real form with named fields so password managers pair the username
                      with this password, not the hidden recovery / pin fields -->
@@ -385,9 +385,9 @@
             <!-- Header Section -->
             <div class="sidebar-header">
                 <div class="sidebar-brand">
-                    <img src="/static/trans2.png" alt="SoulSync" class="sidebar-logo">
+                    <img src="/static/protusound-logo.png" alt="ProtuSound" class="sidebar-logo">
                     <div class="sidebar-brand-text">
-                        <h1 class="app-name">SoulSync</h1>
+                        <h1 class="app-name">ProtuSound</h1>
                         <p class="app-subtitle">Music Sync & Manager</p>
                     </div>
                     <!-- #1155: collapses the sidebar to icon width. Lives here, not in
@@ -943,7 +943,7 @@
                 <div class="sidebar-customize">
                     <button type="button" class="sidebar-customize-btn" id="sidebar-customize-btn"
                         onclick="window.openFeaturePicker && window.openFeaturePicker()"
-                        title="Choose what shows in SoulSync" aria-label="Customize SoulSync">
+                        title="Choose what shows in ProtuSound" aria-label="Customize ProtuSound">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <line x1="4" y1="7" x2="20" y2="7" />
@@ -1161,7 +1161,7 @@
                             <div class="vsr-results" data-video-search-results data-tour="video.search-results"></div>
                             <div class="vsr-state" data-video-search-hint>
                                 <div class="vsr-state-ic">&#127902;</div>
-                                <div class="vsr-state-title">Search SoulSync</div>
+                                <div class="vsr-state-title">Search ProtuSound</div>
                                 <div class="vsr-state-sub">Find any movie, show or person. Owned titles open your
                                     library detail; the rest open a live preview. No external links.</div>
                             </div>
@@ -2273,7 +2273,7 @@
                         <nav class="chat-guilds" data-chat-guilds></nav>
                         <aside class="chat-side">
                             <div class="chat-side-head" data-chat-side-head>
-                                <span class="chat-side-head-name" data-chat-side-head-name>SoulSync</span>
+                                <span class="chat-side-head-name" data-chat-side-head-name>ProtuSound</span>
                                 <span class="chat-side-head-caret">⌄</span>
                             </div>
                             <div class="chat-side-scroll">
@@ -3790,8 +3790,8 @@
         <div class="support-modal" onclick="event.stopPropagation()">
             <button class="support-modal-close-btn" onclick="closeSupportModal()">&times;</button>
             <div class="support-modal-logo">
-                <img src="/static/favicon.png" alt="SoulSync" class="support-modal-logo-img">
-                <h2 class="support-modal-title">SoulSync</h2>
+                <img src="/static/protusound-logo.png" alt="ProtuSound" class="support-modal-logo-img">
+                <h2 class="support-modal-title">ProtuSound</h2>
             </div>
             <p class="support-modal-message">
                 I built this app because I wanted it, not to make money. SoulSync is and always will be free.

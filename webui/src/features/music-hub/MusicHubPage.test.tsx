@@ -13,7 +13,7 @@ describe('MusicHubPage', () => {
     );
 
     render(<MusicHubPage />);
-    expect(screen.getByText('MusicServer Hub')).toBeInTheDocument();
+    expect(screen.getByText('ProtuSound Hub')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Integrated Soulseek' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '4-Source Taste Sync' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Jellyfin Paths' })).toBeInTheDocument();

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Native Debian 12/13 (Proxmox LXC) Installer for musicServer (2-Service Stack)
+# Native Debian 12/13 (Proxmox LXC) Installer for ProtuSound (2-Service Stack)
 # Installs ONLY:
 #   1. jellyfin.service
-#   2. musicserver.service (with integrated slskd at /usr/local/bin/slskd)
+#   2. protusound.service (with integrated slskd at /usr/local/bin/slskd)
 
 REPO_URL="${REPO_URL:-https://github.com/IAndrexI/musicServer.git}"
-APP_DIR="${APP_DIR:-/opt/musicserver}"
+APP_DIR="${APP_DIR:-/opt/protusound}"
 MUSIC_DIR="${MUSIC_DIR:-/srv/music}"
 SLSKD_VERSION="${SLSKD_VERSION:-0.26.2}"
 
@@ -25,7 +25,7 @@ apt-get install -y --no-install-recommends \
 
 # 1. Shared media group & /srv/music
 groupadd -f media
-id -u musicserver >/dev/null 2>&1 || useradd -r -m -d /var/lib/musicserver -s /usr/sbin/nologin -G media musicserver
+id -u protusound >/dev/null 2>&1 || useradd -r -m -d /var/lib/protusound -s /usr/sbin/nologin -G media protusound
 mkdir -p "$MUSIC_DIR"
 chown -R root:media "$MUSIC_DIR"
 chmod 2775 "$MUSIC_DIR"
@@ -49,7 +49,7 @@ unzip -qo /tmp/slskd.zip -d /tmp/slskd
 install -m 0755 /tmp/slskd/slskd /usr/local/bin/slskd
 rm -rf /tmp/slskd /tmp/slskd.zip
 
-# 4. Clone & build musicServer
+# 4. Clone & build ProtuSound
 if [[ -d "$APP_DIR/.git" ]]; then
   git -C "$APP_DIR" pull --ff-only
 else
@@ -66,12 +66,17 @@ fi
 
 mkdir -p "$APP_DIR/config" "$APP_DIR/data/slskd" "$APP_DIR/downloads" "$APP_DIR/logs" "$APP_DIR/Playlists"
 ln -sfn "$MUSIC_DIR" "$APP_DIR/Transfer"
-chown -R musicserver:media "$APP_DIR"
+chown -R protusound:media "$APP_DIR"
 
-cp "$APP_DIR/deploy/systemd/musicserver.service" /etc/systemd/system/musicserver.service
+cp "$APP_DIR/deploy/systemd/protusound.service" /etc/systemd/system/protusound.service
 systemctl daemon-reload
-systemctl enable --now musicserver
+systemctl enable --now protusound
 
-echo "Installation complete!"
-echo "  Jellyfin:    http://$(hostname -I | awk '{print $1}'):8096"
-echo "  musicServer: http://$(hostname -I | awk '{print $1}'):8008"
+LXC_IP="$(hostname -I | awk '{print $1}')"
+echo ""
+echo "=================================================="
+echo "  ProtuSound Installation Complete!"
+echo "  ProtuSound WebUI : http://${LXC_IP}:8008"
+echo "  ProtuSound Hub   : http://${LXC_IP}:8008/music-hub"
+echo "  Jellyfin         : http://${LXC_IP}:8096"
+echo "=================================================="

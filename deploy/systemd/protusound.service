@@ -1,0 +1,22 @@
+[Unit]
+Description=ProtuSound (Self-Hosted Music Server + Integrated Soulseek)
+After=network-online.target jellyfin.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=protusound
+Group=media
+WorkingDirectory=/opt/protusound
+Environment="PYTHONPATH=/opt/protusound"
+Environment="SOULSYNC_CONFIG_PATH=/opt/protusound/config/config.json"
+Environment="JELLYFIN_URL=http://127.0.0.1:8096"
+Environment="EMBEDDED_SOULSEEK_ENABLED=true"
+ExecStart=/opt/protusound/.venv/bin/gunicorn --config /opt/protusound/gunicorn.conf.py wsgi:application
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target
