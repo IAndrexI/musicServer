@@ -1,0 +1,186 @@
+/* settings > devices: what the settings ui kit has no part for. tokens only */
+
+.code {
+  margin: 4px 0;
+  color: var(--text-bright);
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+.shown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  gap: 20px;
+  align-items: center;
+}
+
+.qr {
+  display: block;
+  width: 200px;
+  height: 200px;
+  border-radius: var(--radius-md);
+}
+
+.qrBox {
+  margin: 0;
+}
+
+.qrNote {
+  margin-top: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.phone {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.phoneQr {
+  display: block;
+  width: 128px;
+  height: 128px;
+  border-radius: var(--radius-md);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.kind {
+  flex: none;
+  width: 56px;
+  color: var(--fg-a65);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.guide {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--fg-a80);
+  font-size: 13px;
+}
+
+.guide li {
+  margin: 4px 0;
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.shown > *,
+.phone > * {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .shown,
+  .phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .code {
+    font-size: 22px;
+  }
+}
+
+/* what sits straight in a card and is not a row: the card's own inset */
+.pad {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 20px 18px;
+}
+
+.pad > * {
+  min-width: 0;
+}
+
+/* a device's name and line keep a readable width; its tag and buttons go
+   under them on a phone */
+.deviceMain {
+  flex: 1 1 220px;
+  white-space: normal;
+}
+
+/* nothing paired yet: one calm line, not a warning */
+.empty {
+  padding: 14px 16px;
+  border: 1px dashed var(--line-a10);
+  border-radius: var(--radius-lg);
+  color: var(--fg-a65);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.empty b {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+/* a small heading inside a card: the list under it */
+.subhead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  margin-top: 4px;
+  color: var(--fg-a80);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.subhead > span + span {
+  font-weight: 400;
+}
+
+/* the router's answer, with its one button */
+.portLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.forward {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--elev-a03);
+  color: var(--fg-a75);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.forwardLabel {
+  color: var(--fg-a50);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.forward b {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+.ports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}

@@ -1,0 +1,125 @@
+"""Hand a chosen torrent/usenet release off to the SHARED download client.
+
+MUSIC-SAFE: imports and CALLS the shared ``core.torrent_clients`` / ``core.usenet_clients``
+adapters (same config the music side uses) — never edits them. The adapter methods are async;
+we run them on a private event loop so the sync grab handler + monitor can call in. Returns a
+small result carrying the client's tracking id (qBittorrent info-hash / SAB nzo_id), which the
+video monitor polls for progress + completion.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any, Optional
+
+from utils.logging_config import get_logger
+
+logger = get_logger("video.client_grab")
+
+
+def _run(coro):
+    """Run an async adapter call from sync code on a throwaway loop (no running loop here)."""
+    return asyncio.run(coro)
+
+
+def _torrent_category(client_id: Optional[str] = None) -> str:
+    """the category of the client instance a grab goes to (#2336), else the
+    default client's"""
+    if client_id:
+        from core.torrent_clients import get_client_profile
+        own = str((get_client_profile(client_id) or {}).get("category") or "").strip()
+        if own:
+            return own
+    from core.settings import config_manager
+    return str(config_manager.get("torrent_client.category", "") or "soulsync")
+
+
+def _usenet_category(client_id: Optional[str] = None) -> str:
+    if client_id:
+        from core.usenet_clients import get_client_profile
+        own = str((get_client_profile(client_id) or {}).get("category") or "").strip()
+        if own:
+            return own
+    from core.settings import config_manager
+    return str(config_manager.get("usenet_client.category", "") or "soulsync")
+
+
+def grab_torrent(url_or_magnet: str, *, save_path: Optional[str] = None,
+                 fallback_magnet: Optional[str] = None, category: Optional[str] = None,
+                 client_id: Optional[str] = None) -> dict:
+    """Add a magnet/.torrent URL to the chosen (or global default) torrent client.
+    Returns ``{ok, ref, client_id}`` (ref = the info-hash to poll) or ``{ok: False, error}``."""
+    from core.torrent_clients import get_adapter_for_client
+    adapter = get_adapter_for_client(client_id)
+    if adapter is None or not adapter.is_configured():
+        return {"ok": False, "error": "No torrent client configured — set it on Settings → Downloads."}
+    try:
+        from core.torrent_clients.base import add_torrent_smart
+        # a video library's own category / label (#2029), else the client's
+        ref = _run(add_torrent_smart(adapter, url_or_magnet, category=category or _torrent_category(client_id),
+                                     save_path=save_path, fallback_magnet=fallback_magnet))
+    except Exception as e:   # noqa: BLE001 - surface the client error to the grab handler
+        logger.warning("torrent add failed: %s", e, exc_info=True)
+        return {"ok": False, "error": "Torrent client: " + str(e)}
+    if not ref:
+        return {"ok": False, "error": "The torrent client didn't accept the release."}
+    return {"ok": True, "ref": str(ref), "client_id": client_id or "default"}
+
+
+def grab_usenet(url_or_nzb: Any, *, save_path: Optional[str] = None,
+                category: Optional[str] = None, client_id: Optional[str] = None) -> dict:
+    """Add an NZB (URL or bytes) to the chosen (or global default) usenet client.
+    Returns ``{ok, ref, client_id}`` (ref = the nzo_id/NZBID to poll) or ``{ok: False, error}``."""
+    from core.usenet_clients import get_adapter_for_client
+    adapter = get_adapter_for_client(client_id)
+    if adapter is None or not adapter.is_configured():
+        return {"ok": False, "error": "No usenet client configured — set it on Settings → Downloads."}
+    from core.usenet_clients.nzb_fetch import NzbFetchError
+    try:
+        ref = _run(adapter.add_nzb(url_or_nzb, category=category or _usenet_category(client_id),
+                                   save_path=save_path))
+    except NzbFetchError as e:
+        # #2030: the nzb never reached the client
+        return {"ok": False, "error": "Usenet grab failed: " + str(e)}
+    except Exception as e:   # noqa: BLE001
+        logger.warning("usenet add failed: %s", e, exc_info=True)
+        return {"ok": False, "error": "Usenet client: " + str(e)}
+    if not ref:
+        return {"ok": False, "error": "The usenet client didn't accept the NZB."}
+    return {"ok": True, "ref": str(ref), "client_id": client_id or "default"}
+
+
+def grab(source: str, url: Any, *, save_path: Optional[str] = None,
+         fallback_magnet: Optional[str] = None, category: Optional[str] = None,
+         client_id: Optional[str] = None) -> dict:
+    """Dispatch a grab by source (torrent | usenet)."""
+    extra: dict[str, Any] = {}
+    if category:
+        extra["category"] = category
+    if client_id:
+        extra["client_id"] = client_id
+    if str(source).lower() == "torrent":
+        return grab_torrent(url, save_path=save_path, fallback_magnet=fallback_magnet, **extra)
+    if str(source).lower() == "usenet":
+        return grab_usenet(url, save_path=save_path, **extra)
+    return {"ok": False, "error": "Unsupported source %r" % source}
+
+
+def remove(source: str, ref: Any, *, delete_files: bool = True,
+           client_id: Optional[str] = None) -> bool:
+    """Take one job out of the torrent/usenet client that owns it."""
+    source = str(source or "").lower()
+    if not ref or source not in ("torrent", "usenet"):
+        return False
+    try:
+        if source == "torrent":
+            from core.torrent_clients import get_adapter_for_client
+        else:
+            from core.usenet_clients import get_adapter_for_client
+        adapter = get_adapter_for_client(client_id)
+        if adapter is None or not adapter.is_configured():
+            return False
+        return bool(_run(adapter.remove(str(ref), delete_files=delete_files)))
+    except Exception as e:  # noqa: BLE001 - leaving the job behind is the old behaviour
+        logger.warning("%s remove of %s failed: %s", source, ref, e)
+        return False

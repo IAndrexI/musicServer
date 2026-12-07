@@ -1,0 +1,498 @@
+.issuesFilters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.issuesStats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.issuesStatCard {
+  flex: 1;
+  min-width: 100px;
+  background: var(--elev-a04);
+  border: 1px solid var(--line-a06);
+  border-radius: var(--radius-control);
+  padding: 14px 16px;
+  text-align: center;
+  transition: border-color var(--dur-base);
+}
+
+.issuesStatNumber {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-1);
+  line-height: 1.2;
+}
+
+.issuesStatLabel {
+  font-size: 11px;
+  color: var(--fg-a45);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 4px;
+}
+
+.issuesStatOpen {
+  border-left: 3px solid #ffa500;
+}
+
+.issuesStatProgress {
+  border-left: 3px solid #4da6ff;
+}
+
+.issuesStatResolved {
+  border-left: 3px solid var(--success);
+}
+
+.issuesStatDismissed {
+  border-left: 3px solid #888;
+}
+
+.issuesStatTotal {
+  border-left: 3px solid rgba(var(--accent-light-rgb), 0.6);
+}
+
+.issuesList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.issuesLoading {
+  text-align: center;
+  color: var(--fg-a40);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px;
+  font-size: 14px;
+}
+
+.issueCard {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  text-decoration: none;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line-a06);
+  background: var(--elev-a03);
+  color: inherit;
+  cursor: pointer;
+  transition:
+    transform var(--dur-base) ease,
+    border-color var(--dur-base) ease,
+    background var(--dur-base) ease,
+    box-shadow var(--dur-base) ease;
+}
+
+.issueCard:hover {
+  transform: translateY(-1px);
+  background: var(--elev-a06);
+  border-color: var(--line-a12);
+  box-shadow: 0 12px 28px var(--shadow-a24);
+}
+
+.issueCardLeft {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.issueCardThumb {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.issueCardThumbPlaceholder {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  background: var(--elev-a05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+.issueCardCenter {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.issueCardTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.issueCardCategoryIcon {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.issueCardTitle {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issueCardEntity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg-a50);
+  flex-wrap: wrap;
+}
+
+.issueCardEntityType {
+  background: var(--elev-a08);
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.issueCardEntityName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issueCardMetaLine {
+  color: var(--fg-a35);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issueCardDescription {
+  font-size: 12px;
+  color: var(--fg-a40);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 500px;
+}
+
+.issueCardFooter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--fg-a30);
+}
+
+.issueCardProfile {
+  background: var(--elev-a06);
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+}
+
+.issueCardDate {
+  opacity: 0.8;
+}
+
+.issueCardRight {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .issuesStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .issuesFilters {
+    width: 100%;
+  }
+
+  .issuesStats {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+
+  .issuesList {
+    gap: 10px;
+  }
+
+  .issueCard {
+    flex-direction: column;
+  }
+
+  .issueCardLeft {
+    width: 100%;
+  }
+
+  .issueCardThumb,
+  .issueCardThumbPlaceholder {
+    width: 100%;
+    height: 180px;
+  }
+
+  .issueCardRight {
+    align-items: flex-start;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}
+
+.issuesRefine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.issuesRefine > :first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.issuesScope {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--elev-a05);
+  border: 1px solid var(--line-a08);
+}
+
+.issuesScopeButton {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg-a55);
+  cursor: pointer;
+}
+
+.issuesScopeButton[aria-pressed='true'] {
+  background: var(--elev-a10);
+  color: var(--text-1);
+}
+
+.issueCardUnread {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--accent-ink);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+
+.issuesMore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.issuesMoreCount {
+  font-size: 12.5px;
+  color: var(--fg-a45);
+}
+
+.issuesMoreButton {
+  padding: 8px 18px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line-a12);
+  background: var(--elev-a05);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.issuesMoreButton:hover:not(:disabled) {
+  background: var(--elev-a09);
+}
+
+.issuesMoreButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  .issuesRefine > * {
+    flex: 1 1 100%;
+  }
+}
+
+/* ── admin bulk select ── */
+
+.issueRow {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.issueRow > a {
+  flex: 1;
+  min-width: 0;
+}
+
+/* the tick sits on the corner of the artwork: shown on hover, on focus, and
+   on every row once anything is ticked */
+.issueRowCheck {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: rgb(var(--accent-rgb));
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-fast) ease;
+}
+
+.issueRow:hover .issueRowCheck,
+.issueRowCheck:focus-visible,
+.issuesListSelecting .issueRowCheck {
+  opacity: 1;
+}
+
+.issueRowPicked > a {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.06);
+}
+
+.bulkBar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius-card);
+  background: rgba(var(--s22-rgb), 0.96);
+  border: 1px solid var(--line-a10);
+  box-shadow: 0 16px 40px var(--shadow-a45);
+  backdrop-filter: blur(10px);
+}
+
+.bulkCount {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.bulkSpacer {
+  flex: 1;
+}
+
+.bulkButton,
+.bulkQuiet,
+.bulkClose,
+.bulkMenuItem {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-a80);
+  cursor: pointer;
+}
+
+.bulkButton:hover:not(:disabled),
+.bulkClose:hover,
+.bulkMenuItem:hover,
+.bulkMenuItem:focus-visible {
+  background: var(--elev-a08);
+  color: var(--text-1);
+  outline: none;
+}
+
+.bulkButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.bulkQuiet {
+  font-weight: 500;
+  color: var(--accent-light-ink);
+}
+
+.bulkDanger {
+  color: #ff8a80;
+}
+
+.bulkClose {
+  padding: 4px 10px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--fg-a50);
+}
+
+.bulkMenuRoot {
+  position: relative;
+}
+
+.bulkMenu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  min-width: 140px;
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  background: rgba(var(--s24-rgb), 0.98);
+  border: 1px solid var(--line-a10);
+  box-shadow: 0 16px 48px var(--shadow-a60);
+}
+
+.bulkMenuItem {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .bulkBar {
+    flex-wrap: wrap;
+  }
+}
+
+/* no hover on touch: the tick is always there */
+@media (hover: none) {
+  .issueRowCheck {
+    opacity: 1;
+  }
+}

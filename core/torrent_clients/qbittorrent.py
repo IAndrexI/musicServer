@@ -1,0 +1,535 @@
+"""qBittorrent WebUI v2 adapter.
+
+Auth model: POST ``/api/v2/auth/login`` with form-encoded
+``username`` + ``password`` returns a ``SID`` cookie that's required
+on every subsequent call. The cookie lives on a ``requests.Session``
+maintained by this adapter; we lazily re-login on 403 in case the
+server expired the session.
+
+Reference: https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-4.1)
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+import time
+from typing import List, Optional
+
+import requests as http_requests
+
+from core.settings import config_manager
+from core.async_utils import run_control
+from core.torrent_clients.base import TorrentStatus, normalize_client_url, tracker_host
+from utils.logging_config import get_logger
+
+logger = get_logger("torrent.qbittorrent")
+
+# v1 info-hashes are 40 hex chars; qBittorrent reports them lowercase.
+_BTIH = re.compile(r"\bxt=urn:btih:([0-9a-fA-F]{40})\b")
+
+
+def _magnet_hash(url_or_magnet) -> Optional[str]:
+    """The v1 info-hash a magnet names, lowercased — or None for a .torrent URL
+    or a base32 magnet. Used to recognise "you already have this" so a duplicate
+    add resolves to the torrent already in the client instead of reading as a
+    refusal."""
+    m = _BTIH.search(str(url_or_magnet or ""))
+    return m.group(1).lower() if m else None
+
+
+# qBittorrent's native state strings. Mapped onto the adapter-uniform
+# set in ``_map_state``. See https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-4.1)#torrent-list
+_QBIT_STATE_MAP = {
+    "allocating":      "queued",
+    "checkingDL":      "queued",
+    "checkingUP":      "seeding",
+    "checkingResumeData": "queued",
+    "downloading":     "downloading",
+    "error":           "error",
+    "forcedDL":        "downloading",
+    "forcedUP":        "seeding",
+    "metaDL":          "downloading",
+    "missingFiles":    "error",
+    "moving":          "queued",
+    "pausedDL":        "paused",
+    "pausedUP":        "completed",
+    # qBittorrent 5.0 renamed paused* to stopped*. Without these a COMPLETED
+    # torrent on 5.x fell through to the "error" default below, so every
+    # finished grab was recorded as failed. Both spellings stay: 5.x can be
+    # configured to keep the old names, and 4.x is still widely run.
+    "stoppedDL":       "paused",
+    "stoppedUP":       "completed",
+    "forcedMetaDL":    "downloading",
+    "queuedDL":        "queued",
+    "queuedUP":        "queued",
+    "stalledDL":       "stalled",
+    "stalledUP":       "seeding",
+    "uploading":       "seeding",
+    "unknown":         "error",
+}
+
+
+def _map_state(qbit_state: str) -> str:
+    """Map qBittorrent's own state name onto the adapter's vocabulary.
+
+    An UNKNOWN state is not an error. qBittorrent adds and renames states
+    between releases — 5.0's stopped* rename is exactly that — and defaulting
+    to "error" meant the next rename would again cancel healthy downloads and
+    corrupt the history. Unknown now reads as "stalled": the monitor keeps
+    watching, which is recoverable, instead of destroying the transfer.
+
+    The states that genuinely ARE errors ("error", "missingFiles") are mapped
+    explicitly, so nothing real is being softened here.
+    """
+    return _QBIT_STATE_MAP.get(str(qbit_state or ""), "stalled")
+
+
+class QBittorrentAdapter:
+    """qBittorrent WebUI v2 adapter."""
+
+    DEFAULT_TIMEOUT = 15
+
+    def __init__(self) -> None:
+        self._session: Optional[http_requests.Session] = None
+        self._session_lock = threading.Lock()
+        self._load_config()
+
+    def _load_config(self) -> None:
+        self._url = normalize_client_url(config_manager.get('torrent_client.url', ''))
+        self._username = config_manager.get('torrent_client.username', '') or ''
+        self._password = config_manager.get('torrent_client.password', '') or ''
+        self._category = str(
+            config_manager.get('torrent_client.category', 'soulsync') or 'soulsync'
+        ).strip() or 'soulsync'
+        self._save_path = config_manager.get('torrent_client.save_path', '') or ''
+        # Start what SoulSync adds even when qBittorrent's "add torrents stopped"
+        # preference is on (other clients sharing qBittorrent keep that default).
+        self._start_torrents = bool(config_manager.get('torrent_client.start_torrents', False))
+        # Drop any existing session — credentials may have changed.
+        with self._session_lock:
+            self._session = None
+
+    def reload_settings(self) -> None:
+        self._load_config()
+
+    def _apply_start_flags(self, data: dict) -> None:
+        """With torrent_client.start_torrents on, ask qBittorrent to start the
+        torrent: ``stopped`` is the 5.x add parameter, ``paused`` the 4.x one.
+        ``stopCondition=None`` overrides a global "stop when metadata received"
+        condition, which would otherwise stop a magnet right after it starts."""
+        if getattr(self, '_start_torrents', False):
+            data['stopped'] = 'false'
+            data['paused'] = 'false'
+            data['stopCondition'] = 'None'
+
+    def is_configured(self) -> bool:
+        # qBittorrent allows no-auth setups (LAN), so credentials are
+        # optional — URL is the only hard requirement.
+        return bool(self._url)
+
+    async def check_connection(self) -> bool:
+        if not self.is_configured():
+            return False
+        return await run_control(self._check_connection_sync)
+
+    def _check_connection_sync(self) -> bool:
+        try:
+            sess = self._ensure_session_sync()
+            if sess is None:
+                return False
+            resp = sess.get(f"{self._url}/api/v2/app/version", timeout=self.DEFAULT_TIMEOUT)
+            return resp.ok
+        except Exception as e:
+            logger.error("qBittorrent connection probe failed: %s", e)
+            return False
+
+    def _ensure_session_sync(self) -> Optional[http_requests.Session]:
+        with self._session_lock:
+            if self._session is not None:
+                return self._session
+            sess = http_requests.Session()
+            # No-auth setup — skip login.
+            if not self._username and not self._password:
+                self._session = sess
+                return sess
+            try:
+                resp = sess.post(
+                    f"{self._url}/api/v2/auth/login",
+                    data={'username': self._username, 'password': self._password},
+                    # qBittorrent rejects login attempts that arrive without a
+                    # Referer matching its configured host (CSRF guard). Sending
+                    # the WebUI's own URL satisfies the check.
+                    headers={'Referer': self._url},
+                    timeout=self.DEFAULT_TIMEOUT,
+                )
+                body = resp.text.strip()
+                has_sid = bool(sess.cookies.get('SID'))
+                # qBittorrent reports BAD credentials as HTTP 200 + body "Fails."
+                # (it does NOT use a 4xx). SUCCESS is the SID auth cookie and/or a
+                # success body: "Ok." on <= 5.1, or an empty HTTP 204 on 5.2.0+,
+                # which changed /api/v2/auth/login to return 204 No Content.
+                # The old check required body == "Ok." and so rejected 5.2.0+.
+                login_ok = (
+                    resp.ok
+                    and body.lower() != 'fails.'
+                    and (has_sid or resp.status_code == 204 or body in ('', 'Ok.'))
+                )
+                if not login_ok:
+                    logger.error("qBittorrent login failed: HTTP %s body=%r", resp.status_code, resp.text[:200])
+                    return None
+                self._session = sess
+                return sess
+            except Exception as e:
+                logger.error("qBittorrent login error: %s", e)
+                return None
+
+    def _call(self, method: str, path: str, **kwargs) -> Optional[http_requests.Response]:
+        sess = self._ensure_session_sync()
+        if sess is None:
+            return None
+        try:
+            kwargs.setdefault('timeout', self.DEFAULT_TIMEOUT)
+            kwargs.setdefault('headers', {}).setdefault('Referer', self._url)
+            resp = sess.request(method, f"{self._url}{path}", **kwargs)
+            # Session expired — try one re-login and retry.
+            if resp.status_code == 403:
+                with self._session_lock:
+                    self._session = None
+                sess = self._ensure_session_sync()
+                if sess is None:
+                    return None
+                resp = sess.request(method, f"{self._url}{path}", **kwargs)
+            return resp
+        except Exception as e:
+            logger.error("qBittorrent %s %s failed: %s", method, path, e)
+            return None
+
+    async def add_torrent(
+        self,
+        url_or_magnet: str,
+        category: Optional[str] = None,
+        save_path: Optional[str] = None,
+    ) -> Optional[str]:
+        return await run_control(
+            self._add_torrent_sync, url_or_magnet, category, save_path)
+
+    def _add_torrent_sync(
+        self,
+        url_or_magnet: str,
+        category: str,
+        save_path: Optional[str],
+    ) -> Optional[str]:
+        cat = category or self._category
+        # Snapshot the current set of torrent hashes BEFORE adding —
+        # qBittorrent's /add endpoint returns 200 "Ok." regardless of
+        # whether the URL was actually accepted or registered, and
+        # category-filtered lookups race the add (qBit hasn't
+        # categorised the new torrent yet on the first poll). Diffing
+        # before / after is the only reliable way to recover the hash.
+        before = self._all_hashes()
+        if before is None:
+            return None
+        data = {'urls': url_or_magnet, 'category': cat}
+        if save_path or self._save_path:
+            data['savepath'] = save_path or self._save_path
+        self._apply_start_flags(data)
+        resp = self._call('POST', '/api/v2/torrents/add', data=data)
+        if not resp or not resp.ok:
+            logger.warning("qBittorrent /torrents/add returned HTTP %s body=%r",
+                           resp.status_code if resp else 'no-response',
+                           (resp.text[:200] if resp else ''))
+            return None
+
+        body = (resp.text or '').strip()
+
+        # qBittorrent 5.0+ returns a JSON object on /api/v2/torrents/add, e.g.:
+        # {"added_torrent_ids": ["..."], "failure_count": 0, "pending_count": 0, "success_count": 1}
+        # In 4.x it returned plaintext 'Ok.' or 'Fails.'.
+        if body.startswith('{') and body.endswith('}'):
+            try:
+                payload = resp.json()
+                if isinstance(payload, dict):
+                    added_ids = payload.get('added_torrent_ids') or []
+                    if added_ids:
+                        added_hash = str(added_ids[0]).lower()
+                        logger.info("qBittorrent registered torrent hash: %s", added_hash)
+                        return added_hash
+
+                    # Success reported without an explicit ID list:
+                    if payload.get('success_count', 0) > 0:
+                        expected = _magnet_hash(url_or_magnet)
+                        if expected:
+                            return expected
+                        new_hash = self._poll_for_new_hash(before)
+                        if new_hash:
+                            return new_hash
+
+                    # Duplicate / existing check:
+                    existing = _magnet_hash(url_or_magnet)
+                    if existing and existing in {h.lower() for h in before}:
+                        logger.info("qBittorrent already holds %s — adopting the existing "
+                                    "torrent instead of reporting a failed add", existing[:12])
+                        return existing
+
+                    if payload.get('failure_count', 0) > 0:
+                        logger.warning("qBittorrent /torrents/add rejected torrent: %r", payload)
+                        return None
+            except Exception as json_err:
+                logger.debug("Failed parsing qBittorrent /torrents/add JSON: %s", json_err)
+
+        if body and body != 'Ok.':
+            # "Fails." is also what qBittorrent answers when it ALREADY HOLDS the
+            # torrent. Reporting that as a refusal made the video wishlist drain
+            # re-pick the same release every hour forever (one live row reached 133
+            # fruitless "searches" against a torrent sitting in the client the whole
+            # time). If the magnet names a hash we already have, the caller's intent
+            # — "this release is in the client, track it" — is already satisfied, so
+            # hand back the existing hash instead of a failure.
+            existing = _magnet_hash(url_or_magnet)
+            if existing and existing in {h.lower() for h in before}:
+                logger.info("qBittorrent already holds %s — adopting the existing "
+                            "torrent instead of reporting a failed add", existing[:12])
+                return existing
+            logger.warning("qBittorrent /torrents/add unexpected body: %r", resp.text[:200])
+            return None
+        expected = _magnet_hash(url_or_magnet)
+        if expected:
+            return expected
+        new_hash = self._poll_for_new_hash(before)
+        if not new_hash:
+            # Same adoption rule on the silent-duplicate path: some builds answer
+            # 'Ok.' to a duplicate and simply never add a row.
+            existing = _magnet_hash(url_or_magnet)
+            if existing and existing in {h.lower() for h in before}:
+                logger.info("qBittorrent already holds %s — adopting it", existing[:12])
+                return existing
+            logger.error("qBittorrent accepted the request but no new torrent appeared — "
+                         "URL may have been rejected (bad magnet, unreachable HTTPS, "
+                         "duplicate hash, etc.)")
+        return new_hash
+
+    def _all_hashes(self) -> Optional[set]:
+        """Return the set of every torrent hash qBit currently tracks,
+        or None on lookup failure."""
+        resp = self._call('GET', '/api/v2/torrents/info')
+        if not resp or not resp.ok:
+            return None
+        try:
+            return {item.get('hash') for item in resp.json() if item.get('hash')}
+        except Exception as e:
+            logger.error("qBittorrent /torrents/info parse failed: %s", e)
+            return None
+
+    def _poll_for_new_hash(self, before: set) -> Optional[str]:
+        """Poll up to ~5s for a new torrent to appear (qBit takes a
+        moment to fetch the .torrent file from the URL and register
+        it). Returns the new hash, or None if nothing showed up."""
+        import time as _time
+        for _ in range(10):
+            _time.sleep(0.5)
+            current = self._all_hashes()
+            if current is None:
+                continue
+            new = current - before
+            if new:
+                return next(iter(new))
+        return None
+
+    async def add_torrent_file(
+        self,
+        file_bytes: bytes,
+        category: Optional[str] = None,
+        save_path: Optional[str] = None,
+    ) -> Optional[str]:
+        return await run_control(
+            self._add_torrent_file_sync, file_bytes, category, save_path)
+
+    def _add_torrent_file_sync(
+        self,
+        file_bytes: bytes,
+        category: str,
+        save_path: Optional[str],
+    ) -> Optional[str]:
+        cat = category or self._category
+        before = self._all_hashes()
+        if before is None:
+            return None
+        # qbittorrent refuses a .torrent it already holds, and the hash poll
+        # below then finds nothing new, so a re-grab of a finished download
+        # read as "the client didn't accept the release". the magnet path
+        # adopts the existing torrent; a .torrent file (what mam and most
+        # private trackers hand out) has to be hashed to do the same.
+        from core.quality.torrent_contents import torrent_info_hash
+        existing = torrent_info_hash(file_bytes)
+        if existing and existing in {h.lower() for h in before}:
+            logger.info("qBittorrent already holds %s — adopting the existing "
+                        "torrent instead of adding it again", existing[:12])
+            return existing
+        data = {'category': cat}
+        if save_path or self._save_path:
+            data['savepath'] = save_path or self._save_path
+        self._apply_start_flags(data)
+        files = {'torrents': ('soulsync.torrent', file_bytes, 'application/x-bittorrent')}
+        resp = self._call('POST', '/api/v2/torrents/add', data=data, files=files)
+        if not resp or not resp.ok:
+            return None
+        body = (resp.text or '').strip()
+        if body.startswith('{') and body.endswith('}'):
+            try:
+                payload = resp.json()
+                if isinstance(payload, dict):
+                    added_ids = payload.get('added_torrent_ids') or []
+                    if added_ids:
+                        return str(added_ids[0]).lower()
+            except Exception as e:
+                # a body that looked like json but wasn't; the hash poll
+                # below still finds the torrent, so this is just a note
+                logger.debug("qBittorrent add: could not read json body (%s), polling for the hash", e)
+        return self._poll_for_new_hash(before)
+
+    async def get_status(self, torrent_id: str) -> Optional[TorrentStatus]:
+        return await run_control(self._get_status_sync, torrent_id)
+
+    def _get_status_sync(self, torrent_id: str) -> Optional[TorrentStatus]:
+        resp = self._call('GET', '/api/v2/torrents/info', params={'hashes': torrent_id})
+        if not resp or not resp.ok:
+            return None
+        try:
+            items = resp.json()
+        except Exception as e:
+            logger.error("qBittorrent get_status parse failed: %s", e)
+            return None
+        if not items:
+            return None
+        return self._parse_status(items[0])
+
+    async def get_all(self) -> List[TorrentStatus]:
+        return await run_control(self._get_all_sync)
+
+    def _get_all_sync(self) -> List[TorrentStatus]:
+        resp = self._call('GET', '/api/v2/torrents/info')
+        if not resp or not resp.ok:
+            return []
+        try:
+            return [self._parse_status(item) for item in resp.json()]
+        except Exception as e:
+            logger.error("qBittorrent get_all parse failed: %s", e)
+            return []
+
+    def _parse_status(self, item: dict) -> TorrentStatus:
+        return TorrentStatus(
+            id=str(item.get('hash') or ''),
+            name=item.get('name') or '',
+            state=_map_state(item.get('state') or 'unknown'),
+            progress=float(item.get('progress') or 0.0),
+            size=int(item.get('size') or 0),
+            downloaded=int(item.get('downloaded') or 0),
+            download_speed=int(item.get('dlspeed') or 0),
+            upload_speed=int(item.get('upspeed') or 0),
+            seeders=int(item.get('num_seeds') or 0),
+            peers=int(item.get('num_leechs') or 0),
+            eta=item.get('eta') if isinstance(item.get('eta'), int) and item.get('eta', 0) > 0 else None,
+            save_path=item.get('save_path'),
+            content_path=item.get('content_path'),   # exact path to this torrent's file/folder
+            ratio=float(item['ratio']) if item.get('ratio') is not None else None,
+            seeding_time=int(item['seeding_time']) if isinstance(item.get('seeding_time'), (int, float)) else None,
+            category=str(item.get('category') or '') or None,
+            # the tracker qbittorrent is talking to, empty while none answers
+            tracker=tracker_host(item.get('tracker')),
+            # pausedUP / stoppedUP map to completed, still stopped all the same
+            paused=str(item.get('state') or '').startswith(('paused', 'stopped')),
+            moving=str(item.get('state') or '') == 'moving',
+        )
+
+    async def remove(self, torrent_id: str, delete_files: bool = False) -> bool:
+        return await run_control(self._remove_sync, torrent_id, delete_files)
+
+    def _remove_sync(self, torrent_id: str, delete_files: bool) -> bool:
+        resp = self._call('POST', '/api/v2/torrents/delete', data={
+            'hashes': torrent_id,
+            'deleteFiles': 'true' if delete_files else 'false',
+        })
+        return bool(resp and resp.ok)
+
+    async def pause(self, torrent_id: str) -> bool:
+        return await run_control(self._pause_sync, torrent_id)
+
+    def _pause_sync(self, torrent_id: str) -> bool:
+        return self._stop_start('/api/v2/torrents/stop', '/api/v2/torrents/pause', torrent_id)
+
+    async def resume(self, torrent_id: str) -> bool:
+        return await run_control(self._resume_sync, torrent_id)
+
+    def _resume_sync(self, torrent_id: str) -> bool:
+        return self._stop_start('/api/v2/torrents/start', '/api/v2/torrents/resume', torrent_id)
+
+    def _stop_start(self, v5_path: str, v4_path: str, torrent_id: str) -> bool:
+        """qBittorrent 5.0 renamed pause→stop / resume→start and REMOVED the old
+        paths (they 404). Try the 5.x endpoint first, fall back to the 4.x one so
+        SoulSync pauses/resumes correctly on both — this is why a stalled torrent
+        wasn't getting paused on qBit 5.x (the old /pause silently 404'd)."""
+        resp = self._call('POST', v5_path, data={'hashes': torrent_id})
+        if resp is not None and resp.status_code == 404:
+            resp = self._call('POST', v4_path, data={'hashes': torrent_id})
+        return bool(resp and resp.ok)
+
+    async def set_wanted_files(self, torrent_id: str, keep: List[str], *,
+                               only: bool = True) -> bool:
+        """``only``: download just ``keep`` (the rest is skipped). Otherwise
+        only switch ``keep`` back on, leaving every other file as it was."""
+        return await run_control(self._set_wanted_files_sync, torrent_id, keep, only)
+
+    def _set_wanted_files_sync(self, torrent_id: str, keep: List[str], only: bool) -> bool:
+        from core.downloads.torrent_file_pick import same_file
+        files = None
+        # a just-added torrent can list no files for a moment
+        for _ in range(10):
+            resp = self._call('GET', '/api/v2/torrents/files', params={'hash': torrent_id})
+            if resp is not None and resp.ok:
+                try:
+                    files = resp.json()
+                except ValueError:
+                    files = None
+            if files:
+                break
+            time.sleep(0.5)
+        if not files:
+            return False
+        on, off = [], []
+        for pos, f in enumerate(files):
+            index = f.get('index', pos)
+            wanted = any(same_file(f.get('name') or '', k) for k in keep)
+            if wanted and (only or f.get('priority') == 0):
+                on.append(index)
+            elif only and not wanted:
+                off.append(index)
+        if not any(same_file(f.get('name') or '', k) for f in files for k in keep):
+            return False
+        ok = True
+        for ids, prio in ((off, 0), (on, 1)):
+            if ids:
+                resp = self._call('POST', '/api/v2/torrents/filePrio', data={
+                    'hash': torrent_id, 'id': '|'.join(str(i) for i in ids), 'priority': prio})
+                ok = ok and bool(resp is not None and resp.ok)
+        return ok
+
+    async def set_share_limits(self, torrent_id: str, ratio_limit: float,
+                               seeding_time_limit: int) -> bool:
+        """Write per-torrent seed criteria into qBittorrent so the CLIENT
+        enforces them (arr-style). ``ratio_limit`` / ``seeding_time_limit`` use
+        qBit's sentinels: -1 = no limit, -2 = use global. ``seeding_time_limit``
+        is in MINUTES (qBit's unit). Returns True on a 2xx."""
+        return await run_control(
+            self._set_share_limits_sync, torrent_id, ratio_limit, seeding_time_limit)
+
+    def _set_share_limits_sync(self, torrent_id: str, ratio_limit: float,
+                               seeding_time_limit: int) -> bool:
+        resp = self._call('POST', '/api/v2/torrents/setShareLimits', data={
+            'hashes': torrent_id,
+            'ratioLimit': ratio_limit,
+            'seedingTimeLimit': seeding_time_limit,
+            # newer qBit (4.6+) reads this; older builds ignore the extra field
+            'inactiveSeedingTimeLimit': -1,
+        })
+        return bool(resp and resp.ok)

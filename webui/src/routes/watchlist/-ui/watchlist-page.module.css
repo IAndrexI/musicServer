@@ -1,0 +1,495 @@
+/*
+ * The Labels, Podcasts and Audiobooks sections of the watchlist. The page
+ * itself (header, scan, shelf, artist roster, Add artist) lives in
+ * watchlist-home.module.css.
+ */
+
+.labelsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  gap: 4px;
+  margin: 24px -12px 0;
+}
+
+.labelCard {
+  position: relative;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition: background var(--dur-fast);
+}
+
+.labelCard:hover {
+  background: var(--elev-a06);
+}
+
+/* a label has no artwork of its own, so a quiet square holds its place */
+.labelArt {
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-md);
+  background: var(--elev-a06);
+  color: var(--fg-a40);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 24px var(--shadow-a50);
+}
+
+.labelName {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-1);
+  margin-top: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.labelMeta {
+  font-size: 13px;
+  color: var(--text-3);
+  margin-top: 3px;
+}
+
+.labelFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.labelToggle {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: var(--elev-a08);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.labelToggle:hover {
+  background: var(--elev-a14);
+  color: var(--text-1);
+}
+
+.labelToggleOn {
+  background: rgba(var(--warning-strong-rgb), 0.16);
+  color: var(--warning-strong);
+}
+
+.labelRemove {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-circle);
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+
+.labelCard:hover .labelRemove,
+.labelCard:focus-within .labelRemove {
+  opacity: 1;
+}
+
+.labelRemove:hover {
+  background: var(--elev-a08);
+  color: var(--danger-soft);
+}
+
+@media (hover: none) {
+  .labelRemove {
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Podcasts Tab
+ * --------------------------------------------------------------------------- */
+
+.podcastsTabContainer {
+  margin-top: 8px;
+}
+
+.podcastsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 20px;
+}
+
+.podcastCard {
+  position: relative;
+  background: var(--elev-a03);
+  border: 1px solid var(--line-a08);
+  border-radius: var(--radius-card);
+  overflow: visible;
+  cursor: pointer;
+  transition:
+    background var(--dur-base) ease,
+    border-color var(--dur-base) ease,
+    transform var(--dur-base) ease,
+    box-shadow var(--dur-base) ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.podcastCard:hover {
+  background: var(--elev-a06);
+  border-color: rgba(var(--accent-rgb), 0.45);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px var(--shadow-a40);
+}
+
+.podcastArtWrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px 12px 0 0;
+  overflow: hidden;
+  background: rgb(var(--d-111419-rgb));
+}
+
+.podcastArt {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-slow) ease;
+}
+
+.podcastCard:hover .podcastArt {
+  transform: scale(1.04);
+}
+
+.podcastArtPlaceholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.1), var(--elev-a03));
+}
+
+.podcastActions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 10;
+}
+
+.podcastMenuBtn {
+  background: rgba(var(--d-0f1218-rgb), 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--line-a12);
+  color: var(--text-2);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast),
+    border-color var(--dur-fast);
+}
+
+.podcastMenuBtn:hover {
+  background: rgba(var(--d-141922-rgb), 0.95);
+  border-color: var(--line-a25);
+  color: var(--text-1);
+}
+
+.podcastDropdownMenu {
+  position: absolute;
+  top: 38px;
+  right: 0;
+  background: rgb(var(--d-181d26-rgb));
+  border: 1px solid var(--line-a15);
+  border-radius: var(--radius-control);
+  box-shadow: 0 12px 32px var(--shadow-a60);
+  min-width: 190px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 50;
+  animation: fadeInDown 0.15s ease-out;
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.podcastDropdownItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+
+.podcastDropdownItem:hover {
+  background: var(--elev-a08);
+  color: var(--text-1);
+}
+
+.podcastDropdownItemDanger:hover {
+  background: rgba(var(--danger-rgb), 0.15);
+  color: var(--danger);
+}
+
+.podcastContent {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.podcastTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-1);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.podcastAuthor {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podcastBadgesRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.podcastBadgeSuccess {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: rgba(var(--success-rgb), 0.15);
+  color: #26d462;
+  border: 1px solid rgba(var(--success-rgb), 0.3);
+}
+
+.podcastBadgeMuted {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--elev-a06);
+  color: #9aa0aa;
+  border: 1px solid var(--line-a08);
+}
+
+.podcastBadgeRetention {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: rgba(var(--warning-strong-rgb), 0.14);
+  color: var(--warning);
+  border: 1px solid rgba(var(--warning-strong-rgb), 0.28);
+}
+
+.podcastBadgeCount {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: rgba(147, 51, 234, 0.14);
+  color: #c084fc;
+  border: 1px solid rgba(147, 51, 234, 0.25);
+}
+
+.podcastFooter {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-a05);
+}
+
+.podcastScanText {
+  font-size: 11px;
+  color: #717682;
+}
+
+/* ---------------------------------------------------------------------------
+ * Podcast Settings Modal
+ * --------------------------------------------------------------------------- */
+
+.podcastModal {
+  max-width: 580px;
+}
+
+.modalShowHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.modalShowArt {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--line-a10);
+}
+
+.modalShowArtPlaceholder {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  background: var(--elev-a05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.retentionPresetList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.retentionPresetBtn {
+  background: var(--elev-a06);
+  border: 1px solid var(--line-a10);
+  color: var(--text-2);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast),
+    border-color var(--dur-fast),
+    color var(--dur-fast);
+}
+
+.retentionPresetBtn:hover {
+  background: var(--elev-a12);
+  color: var(--text-1);
+}
+
+.retentionPresetBtnActive {
+  background: rgba(var(--accent-rgb), 0.2);
+  border-color: var(--accent);
+  color: #26d462;
+}
+
+.retentionInputRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.retentionInputLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.retentionInputWrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.retentionInput {
+  background: var(--well-a30);
+  border: 1px solid var(--line-a15);
+  border-radius: var(--radius-md);
+  color: var(--text-1);
+  padding: 8px 12px;
+  font-size: 14px;
+  width: 90px;
+}
+
+.retentionInput:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.retentionInputSuffix {
+  font-size: 13px;
+  color: #9aa0aa;
+}
+
+.retentionHint {
+  font-size: 12px;
+  color: #9aa0aa;
+  font-style: italic;
+}
+
+.dangerZoneRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: rgba(var(--danger-rgb), 0.06);
+  border: 1px solid rgba(var(--danger-rgb), 0.2);
+  padding: 14px 16px;
+  border-radius: var(--radius-control);
+  margin-top: 10px;
+}
+
+.dangerTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.dangerSub {
+  font-size: 12px;
+  color: #9aa0aa;
+  margin-top: 2px;
+}

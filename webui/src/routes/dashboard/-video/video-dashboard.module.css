@@ -1,0 +1,1007 @@
+/* The video dashboard's own pieces. Everything else (hero, rails, rail cards,
+   tiles, footer) is the music dashboard's #dashboard-page styling, so the two
+   read as one product. */
+
+/* ── next up: the calendar's billboard, without its page margin ─────────── */
+.next > section {
+  margin-bottom: 0;
+}
+
+/* ── recently added: poster cards in the music rail ─────────────────────── */
+.poster {
+  color: inherit;
+  text-decoration: none;
+}
+
+.posterArt {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-card);
+  background: var(--elev-a05);
+  place-items: center;
+  transition: transform var(--dur-quick) var(--ease-out);
+}
+
+.posterArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.poster:hover .posterArt {
+  transform: translateY(-3px);
+}
+
+.posterLetter {
+  color: var(--fg-a30);
+  font-size: 44px;
+  font-weight: 800;
+}
+
+.posterKind {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--black-a60);
+  color: var(--fg-a80);
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity var(--dur-quick) ease;
+}
+
+.poster:hover .posterKind {
+  opacity: 1;
+}
+
+.posterName {
+  margin-top: 10px;
+  overflow: hidden;
+  color: var(--text-bright);
+  font-size: 13.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.posterSub {
+  margin-top: 3px;
+  color: var(--fg-a45);
+  font-size: 12px;
+}
+
+/* ── studios ──────────────────────────────────────────────────────────────
+   each card tells its studio's story on hover, slowly: the overlay poster
+   straightens and the badges land on it; the collection fan opens. */
+.studios {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.studio {
+  --studio-rgb: var(--accent-rgb);
+  --studio-ease: var(--ease-emphasized);
+  --studio-dur: calc(var(--dur-slowest) * 1.4);
+
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  min-height: 210px;
+  padding: 0;
+  border: 1px solid var(--line-a10);
+  border-radius: var(--radius-xl);
+  /* the same surface the board's cards sit on. black on a near-black page
+     made the two studios the one part of the dashboard you could miss */
+  background: var(--elev-a03);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  isolation: isolate;
+  container-type: inline-size;
+  transition:
+    border-color var(--studio-dur) var(--studio-ease),
+    box-shadow var(--studio-dur) var(--studio-ease),
+    transform var(--studio-dur) var(--studio-ease);
+}
+
+.studio[data-studio='collection'] {
+  --studio-rgb: var(--info-rgb);
+}
+
+/* the colour wash, brightened on hover (a gradient can't transition, its
+   opacity can) */
+.studio::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(110% 130% at 100% 0%, rgba(var(--studio-rgb), 0.3), transparent 62%);
+  opacity: 0.85;
+  transition: opacity var(--studio-dur) var(--studio-ease);
+  content: '';
+}
+
+.studio:hover {
+  border-color: rgba(var(--studio-rgb), 0.45);
+  box-shadow: 0 22px 50px -24px rgba(var(--studio-rgb), 0.55);
+  transform: translateY(-3px);
+}
+
+.studio:hover::before {
+  opacity: 1;
+}
+
+.studio:focus-visible {
+  outline: 2px solid rgba(var(--studio-rgb), 0.7);
+  outline-offset: 3px;
+}
+
+/* the lead poster again, blurred into an ambient backdrop behind the art */
+/* masked to a soft blob: a blurred rectangle still shows its edges, and a
+   wide card would show the poster itself */
+.studioWash {
+  position: absolute;
+  top: -30%;
+  right: -8%;
+  z-index: 0;
+  width: 380px;
+  height: 160%;
+  object-fit: cover;
+  opacity: 0.2;
+  filter: blur(48px) saturate(1.4);
+  mask-image: radial-gradient(closest-side, var(--black-a90), transparent);
+  transform: scale(1);
+  transition:
+    opacity var(--studio-dur) var(--studio-ease),
+    transform var(--studio-dur) var(--studio-ease);
+  pointer-events: none;
+}
+
+.studio:hover .studioWash {
+  opacity: 0.34;
+  transform: scale(1.12);
+}
+
+.studioText {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(58%, 420px);
+  padding: 24px 26px;
+}
+
+.studioKicker {
+  color: rgb(var(--studio-rgb));
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.studioName {
+  color: var(--text-bright);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.studioBlurb {
+  max-width: 40ch;
+  margin-bottom: 12px;
+  color: var(--fg-a60);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.studioCta {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin-top: auto;
+  padding: 7px 14px;
+  border: 1px solid rgba(var(--studio-rgb), 0.35);
+  border-radius: var(--radius-pill);
+  background: rgba(var(--studio-rgb), 0.12);
+  color: var(--text-bright);
+  font-size: 12px;
+  font-weight: 700;
+  /* the text column is 58% of a phone card, "Open studio" split in two */
+  white-space: nowrap;
+  transition:
+    background var(--studio-dur) var(--studio-ease),
+    border-color var(--studio-dur) var(--studio-ease);
+}
+
+.studioCta span {
+  transition: transform var(--studio-dur) var(--studio-ease);
+}
+
+.studio:hover .studioCta {
+  border-color: rgba(var(--studio-rgb), 0.6);
+  background: rgba(var(--studio-rgb), 0.28);
+}
+
+.studio:hover .studioCta span {
+  transform: translateX(4px);
+}
+
+.studioArt {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 1;
+  width: 48%;
+  pointer-events: none;
+}
+
+/* fades the art into the text side */
+.studio::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(90deg, var(--black-a60) 30%, transparent 70%);
+  pointer-events: none;
+  content: '';
+}
+
+/* the poster and its badges move as one, so the badges always land on it */
+.studioCanvas {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  width: 112px;
+  aspect-ratio: 2 / 3;
+}
+
+.studioPoster {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  box-shadow: 0 18px 40px var(--shadow-a60);
+  transform: rotate(5deg);
+  transition:
+    transform var(--studio-dur) var(--studio-ease),
+    box-shadow var(--studio-dur) var(--studio-ease);
+}
+
+.studio:hover .studioPoster {
+  box-shadow: 0 26px 50px var(--shadow-a70);
+  transform: rotate(0deg) translateY(-6px) scale(1.04);
+}
+
+/* the badges wait beside the poster, then land on it one after another */
+.studioBadges {
+  position: absolute;
+  top: 10px;
+  right: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.studioBadges span {
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--elev-a90);
+  box-shadow: 0 6px 14px var(--shadow-a40);
+  color: var(--black-a90);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: transform var(--studio-dur) var(--studio-ease);
+}
+
+.studioBadges span:nth-child(1) {
+  background: rgb(var(--studio-rgb));
+  color: var(--text-bright);
+}
+
+.studioBadges span:nth-child(2) {
+  background: rgb(var(--gold-rgb));
+  transition-delay: 60ms;
+}
+
+.studioBadges span:nth-child(3) {
+  transition-delay: 120ms;
+}
+
+.studio:hover .studioBadges span {
+  transform: translate(58px, -6px);
+}
+
+.studioStack {
+  position: absolute;
+  top: 22px;
+  right: 30px;
+  display: flex;
+}
+
+.studioStack img {
+  width: 88px;
+  aspect-ratio: 2 / 3;
+  margin-left: -38px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  box-shadow: 0 14px 30px var(--shadow-a60);
+  transition: transform var(--studio-dur) var(--studio-ease);
+}
+
+.studioStack img:nth-child(1) {
+  transform: rotate(-8deg) translateY(10px);
+}
+
+.studioStack img:nth-child(2) {
+  z-index: 1;
+}
+
+.studioStack img:nth-child(3) {
+  transform: rotate(8deg) translateY(10px);
+}
+
+/* the fan opens */
+.studio:hover .studioStack img:nth-child(1) {
+  transform: rotate(-14deg) translate(-14px, 12px);
+}
+
+.studio:hover .studioStack img:nth-child(2) {
+  transform: translateY(-8px) scale(1.06);
+}
+
+.studio:hover .studioStack img:nth-child(3) {
+  transform: rotate(14deg) translate(14px, 12px);
+}
+
+/* a wide card (studios full width under the rail) has room for bigger art,
+   and the art moves in from the edge so the middle isn't empty */
+@container (min-width: 760px) {
+  .studioArt {
+    right: 6%;
+  }
+
+  .studioCanvas {
+    top: 18px;
+    width: 134px;
+  }
+
+  .studioBadges span {
+    font-size: 11px;
+  }
+
+  .studioStack {
+    top: 18px;
+  }
+
+  .studioStack img {
+    width: 108px;
+    margin-left: -44px;
+  }
+}
+
+/* a narrow card (two studios beside the rail) tucks the art in so the
+   badges never run into the words */
+@container (max-width: 520px) {
+  .studioText {
+    max-width: 58%;
+  }
+
+  .studioCanvas {
+    right: 18px;
+    width: 90px;
+  }
+
+  .studioBadges {
+    right: calc(100% - 26px);
+  }
+
+  .studio:hover .studioBadges span {
+    transform: translate(34px, -6px);
+  }
+
+  .studioStack {
+    right: 16px;
+  }
+
+  .studioStack img {
+    width: 64px;
+    margin-left: -30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio,
+  .studio *,
+  .studio::before {
+    transition: none;
+  }
+}
+
+/* coverage rings, in the masthead */
+.rings {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ringsLabel {
+  color: var(--fg-a45);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ring {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.ring svg {
+  width: 40px;
+  height: 40px;
+  transform: rotate(-90deg);
+}
+
+.ringBg {
+  fill: none;
+  stroke: var(--fg-a08);
+  stroke-width: 4;
+}
+
+.ringFill {
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+
+.ring[data-ring='tmdb-movies'] .ringFill {
+  stroke: var(--info);
+}
+
+.ring[data-ring='tvdb-shows'] .ringFill {
+  stroke: var(--wanted);
+}
+
+.ringPct {
+  position: absolute;
+  top: 0;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  color: var(--text-bright);
+  font-size: 11px;
+  font-weight: 750;
+  place-items: center;
+}
+
+.ringLabel {
+  color: var(--fg-a45);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+.ringLabel b {
+  color: var(--fg-a70);
+}
+
+/* ── this week (rail) ───────────────────────────────────────────────────── */
+.week {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.weekTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 18px;
+}
+
+.weekNum {
+  color: var(--text-bright);
+  font-size: 44px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.weekNum small {
+  color: var(--fg-a40);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.weekLine {
+  margin: 0;
+  padding-bottom: 4px;
+  color: var(--fg-a60);
+  font-size: 13.5px;
+}
+
+.weekLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-left: auto;
+  padding-bottom: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.weekLegend span::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: var(--radius-circle);
+  background: currentColor;
+  content: '';
+}
+
+.weekLegend [data-state='owned'],
+.dayBar [data-state='owned'] {
+  --state: var(--success);
+}
+
+.weekLegend [data-state='wanted'],
+.dayBar [data-state='wanted'] {
+  --state: var(--wanted);
+}
+
+.weekLegend [data-state='missing'],
+.dayBar [data-state='missing'] {
+  --state: var(--warning);
+}
+
+.weekLegend span {
+  color: var(--state);
+}
+
+/* seven days, each the width it is given: the posters and the type are sized
+   off the cell (cqw), so nothing is cut off in a narrow one */
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--elev-a03);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  container-type: inline-size;
+}
+
+button.day {
+  cursor: pointer;
+  transition: background var(--dur-quick) ease;
+}
+
+button.day:hover {
+  background: var(--elev-a06);
+}
+
+button.day:focus-visible {
+  outline: 2px solid rgba(var(--accent-rgb), 0.7);
+  outline-offset: 2px;
+}
+
+.dayToday {
+  background: rgba(var(--accent-rgb), 0.1);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35);
+}
+
+.dayName {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--fg-a60);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dayName small {
+  color: var(--fg-a40);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* three posters overlap to fill the cell's width exactly: 3 x 38 - 2 x 7 = 100 */
+.dayPosters {
+  position: relative;
+  display: flex;
+  min-height: 57cqw;
+}
+
+.dayPosters img,
+.dayPosters i {
+  flex: 0 0 38cqw;
+  width: 38cqw;
+  aspect-ratio: 2 / 3;
+  margin-right: -7cqw;
+  border-radius: var(--radius-sm);
+  background: var(--elev-a08);
+  box-shadow: 0 6px 14px var(--shadow-a45);
+  object-fit: cover;
+}
+
+.dayPosters i {
+  display: grid;
+  place-items: center;
+  color: var(--fg-a40);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.dayPosters em {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--black-a65);
+  color: var(--text-bright);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.dayBar {
+  display: flex;
+  overflow: hidden;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--elev-a08);
+}
+
+.dayBar u {
+  display: block;
+  flex-basis: 0;
+  background: var(--state);
+}
+
+.daySay {
+  overflow: hidden;
+  color: var(--fg-a50);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.daySay b {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+/* keeps its line when nothing is missing, so the seven cells stay level */
+.dayMiss {
+  min-height: 15px;
+  margin-top: -4px;
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.weekFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: auto;
+}
+
+.weekMeta {
+  margin: 0;
+  color: var(--fg-a40);
+  font-size: 12.5px;
+}
+
+.weekMeta:empty {
+  display: none;
+}
+
+.weekAction {
+  flex: none;
+  padding: 8px 16px;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  border-radius: var(--radius-pill);
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--text-bright);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background var(--dur-quick) ease;
+}
+
+.weekAction:hover:not(:disabled) {
+  background: rgba(var(--accent-rgb), 0.24);
+}
+
+.weekAction:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ── the two counts: what each is made of ── */
+.tileLead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.split {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 14px;
+}
+
+.splitRow {
+  display: grid;
+  grid-template-columns: 38px auto minmax(24px, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-a60);
+  font-size: 12.5px;
+}
+
+.splitRow b {
+  color: var(--text-bright);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.splitRow i {
+  overflow: hidden;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--elev-a08);
+}
+
+.splitRow u {
+  display: block;
+  height: 100%;
+  background: rgba(var(--accent-rgb), 0.75);
+}
+
+.splitNote {
+  padding-left: 46px;
+  color: var(--fg-a40);
+  font-size: 12px;
+}
+
+/* issues and findings: a line each, only when something needs a human */
+.tileAlerts {
+  display: flex;
+  flex: 0 0 auto;
+  width: 100%;
+  border-top: 1px solid var(--line-a08);
+}
+
+.tileAlert {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 11px 20px;
+  border: 0;
+  background: none;
+  color: var(--fg-a60);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-quick) ease;
+}
+
+.tileAlert + .tileAlert {
+  border-left: 1px solid var(--line-a08);
+}
+
+.tileAlert:hover {
+  background: var(--elev-a05);
+}
+
+.tileAlert b {
+  color: var(--warning);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+/* a narrow card (the column beside the week, or a phone): the two counts one
+   over the other, each with its number on the left and its parts on the right.
+   the card is the container (dashboard-premier.css), so this follows the room
+   it is given, not the screen */
+@container (max-width: 640px) {
+  :global(#dashboard-page) .tiles[data-rail] .tile.tile {
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 22px;
+    width: 100%;
+    padding-block: 14px;
+  }
+
+  :global(#dashboard-page) .tiles[data-rail] .tile.tile + .tile {
+    border-top: 1px solid var(--line-a08);
+    border-left: 0;
+  }
+
+  /* a smaller hand of posters: the number is beside its parts here, and
+     the card should be no taller than the week next to it */
+  :global(#dashboard-page) .tiles[data-rail] .tile.tile.tile :global(.room-tile-art) {
+    --room-pic: 30px;
+    margin-bottom: 8px;
+  }
+
+  /* no posters yet: the slot gives its height back */
+  .tile :global(.room-tile-art):empty {
+    display: none;
+  }
+
+  .tileLead {
+    flex: 0 0 46%;
+  }
+
+  .split {
+    justify-content: center;
+    margin-top: 0;
+  }
+
+  .splitNote {
+    padding-left: 0;
+  }
+}
+
+/* the same layout in the column beside the week, however wide the screen
+   makes that column: stacked counts are always a number beside its parts,
+   never a tall tile with the parts under it */
+@container video-board (min-width: 1180px) {
+  :global(#dashboard-page) .tiles[data-rail] .tile.tile {
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 22px;
+    width: 100%;
+    padding-block: 14px;
+  }
+
+  :global(#dashboard-page) .tiles[data-rail] .tile.tile + .tile {
+    border-top: 1px solid var(--line-a08);
+    border-left: 0;
+  }
+
+  /* a smaller hand of posters: the number is beside its parts here, and
+     the card should be no taller than the week next to it */
+  :global(#dashboard-page) .tiles[data-rail] .tile.tile.tile :global(.room-tile-art) {
+    --room-pic: 30px;
+    margin-bottom: 8px;
+  }
+
+  /* no posters yet: the slot gives its height back */
+  .tile :global(.room-tile-art):empty {
+    display: none;
+  }
+
+  .tileLead {
+    flex: 0 0 46%;
+  }
+
+  .split {
+    justify-content: center;
+    margin-top: 0;
+    max-width: 460px;
+  }
+
+  .splitNote {
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .studios {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rings {
+    display: none;
+  }
+}
+
+/* beside Up next the two studios are one over the other, sharing the height.
+   the band is the container (dashboard-premier.css) */
+@container studios-band (max-width: 760px) {
+  .studios {
+    flex: 1;
+    grid-auto-rows: minmax(190px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rings {
+    display: none;
+  }
+}
+
+/* phone: the week in two rows of days, four then three, with today twice as
+   wide so the second row is full. its posters are sized to half the cell, so
+   they match the ones beside it */
+@media (max-width: 460px) {
+  .days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .dayToday {
+    grid-column: span 2;
+  }
+
+  .dayToday .dayPosters {
+    min-height: 27cqw;
+  }
+
+  .dayToday .dayPosters img,
+  .dayToday .dayPosters i {
+    flex-basis: 18cqw;
+    width: 18cqw;
+    margin-right: -3.3cqw;
+  }
+
+  .dayToday .dayPosters em {
+    right: auto;
+    left: 34cqw;
+  }
+
+  .weekLegend {
+    margin-left: 0;
+  }
+
+  .weekNum {
+    font-size: 36px;
+  }
+}

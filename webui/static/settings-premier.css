@@ -1,0 +1,184 @@
+/* Settings: one category bar within the application's existing navigation. */
+#settings-page {
+    --stg-text-secondary: #a9b0bf;
+    --stg-surface: rgba(var(--d-161b26-rgb), 0.72);
+}
+#settings-page .settings-header-compact { display: none; }
+#settings-page .page-shell { max-width: 100%; padding: 0; }
+#settings-page .settings-content {
+    display: block !important;
+    width: 100%;
+    max-width: var(--settings-max-width) !important;
+    margin: 0 auto;
+    padding: 24px 32px 72px !important;
+    box-sizing: border-box;
+}
+#settings-page .stg-tabbar {
+    display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; gap: 4px !important;
+    width: 100%; overflow-x: auto; background: transparent !important;
+    border: 0; border-bottom: 1px solid var(--line-a09); border-radius: 0 !important;
+    padding: 0 !important; margin: 0 !important; box-shadow: none !important;
+    scrollbar-width: thin;
+}
+#settings-page .stg-tab {
+    display: inline-flex !important; align-items: center; justify-content: center;
+    gap: 7px; flex: 0 0 auto; width: auto !important;
+    padding: 13px 12px !important; border: 0 !important; border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important; background: transparent !important; color: var(--stg-text-secondary) !important;
+    font-size: 13px !important; font-weight: 550; white-space: nowrap; cursor: pointer;
+    box-shadow: none !important; transition: color var(--dur-xfast), border-color var(--dur-xfast);
+}
+#settings-page .stg-tab:hover { color: var(--text-bright) !important; }
+#settings-page .stg-tab.active { color: var(--text-bright) !important; border-bottom-color: var(--accent) !important; }
+#settings-page .save-button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid rgba(var(--accent-rgb),.35); border-radius: 9px;
+    background: var(--accent); color: #07190e; padding: 11px 18px;
+    font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; box-shadow: none;
+}
+#settings-page .save-button:disabled { opacity: .5; cursor: wait; }
+/* settings save as you go (#1909): at rest the button is a quiet status,
+   it only asks for attention while a change is waiting or a save failed */
+#settings-page .save-button[data-state="rest"],
+#settings-page .save-button[data-state="idle"],
+#settings-page .save-button[data-state="saved"],
+#settings-page .save-button[data-state="saving"] {
+    background: transparent; border-color: var(--line-a10); color: var(--fg-a65); font-weight: 600;
+}
+#settings-page .save-button[data-state="rest"]:hover,
+#settings-page .save-button[data-state="idle"]:hover,
+#settings-page .save-button[data-state="saved"]:hover { border-color: var(--line-a20); color: var(--fg-a90); }
+#settings-page .save-button[data-state="rest"] .save-state-icon,
+#settings-page .save-button[data-state="idle"] .save-state-icon,
+#settings-page .save-button[data-state="saved"] .save-state-icon { color: var(--accent-ink); }
+#settings-page .save-button[data-state="saving"] { cursor: progress; }
+#settings-page .save-button[data-state="saving"] .save-state-icon,
+#settings-page .save-button[data-state="pending"] .save-state-icon { display: none; }
+#settings-page .save-button[data-state="error"] {
+    background: transparent; border-color: rgba(var(--danger-rgb), .6); color: var(--danger-light);
+}
+#settings-page .save-button[data-state="error"] .save-state-icon { display: none; }
+/* #2187: at rest nothing changed or saved yet, so there is no status to show.
+   the video side keeps it: its sections save on that click */
+body:not([data-side="video"]) #settings-page .save-button[data-state="rest"] { display: none; }
+#settings-page .settings-columns {
+    display: flex !important; flex-direction: column !important; gap: 18px !important;
+    width: 100%; margin: 0; padding: 0;
+}
+#settings-page .settings-left-column { min-width: 0; width: 100%; display: flex; flex-direction: column; gap: 18px; }
+#settings-page .settings-left-column[style*="display: none"] { display: none !important; }
+#settings-page .settings-group {
+    background: var(--stg-surface) !important; border: 1px solid var(--line-a09) !important;
+    border-radius: var(--radius-card) !important; padding: 22px 24px !important; margin-bottom: 0 !important;
+    box-shadow: none !important; backdrop-filter: none !important;
+}
+#settings-page .settings-group > h3 { font-size: 16px; font-weight: 650; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line-a09); }
+#settings-page .settings-section-header {
+    border: 1px solid var(--line-a09); border-radius: var(--radius-lg); padding: 16px 18px;
+    background: var(--stg-surface); margin-bottom: 0; box-shadow: none;
+}
+#settings-page .settings-section-header:hover { border-color: rgba(var(--accent-rgb),.35); }
+#settings-page .settings-section-body { border-radius: var(--radius-lg); padding: 18px 22px; }
+/* Keep complex fields stacked: labels, paths, help, repeatable rows and buttons
+   are not interchangeable cells in a single flex row. */
+#settings-page .form-group { min-width: 0; margin-bottom: 20px; }
+#settings-page .form-group:last-child { margin-bottom: 0; }
+#settings-page .form-group > label { font-size: 13px; font-weight: 600; line-height: 1.5; margin-bottom: 8px; }
+#settings-page .setting-help-text,
+#settings-page .form-group-help,
+#settings-page .settings-subtext { font-size: 12px; line-height: 1.6; color: var(--stg-text-secondary); margin-top: 7px; }
+/* the new parts ([data-ui], src/features/settings/ui) bring their own fields */
+#settings-page input[type="text"]:where(:not([data-ui] *)), #settings-page input[type="password"]:where(:not([data-ui] *)),
+#settings-page input[type="number"]:where(:not([data-ui] *)), #settings-page select:where(:not([data-ui] *)), #settings-page textarea:where(:not([data-ui] *)) {
+    box-sizing: border-box; max-width: 100%; border-radius: var(--radius-md);
+    border: 1px solid var(--line-a14); background-color: var(--well-a18);
+    color: var(--text-bright); padding: 10px 12px; font: inherit; font-size: 13px;
+}
+/* #1822: each setting says what it does, the "i" holds the rest */
+#settings-page .stg-help-line {
+    display: block; flex-basis: 100%; grid-column: 1 / -1; order: 99;
+    font-size: 12px; line-height: 1.5; color: var(--stg-text-secondary); margin-top: 6px;
+}
+#settings-page .stg-help-line .info-icon { margin-left: 6px; vertical-align: middle; }
+/* #1868: what a naming template makes, under it */
+#settings-page .path-preview-scenarios {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 18px;
+}
+#settings-page .path-preview-scenarios[hidden] { display: none; }
+#settings-page .path-preview-scenarios-label { font-size: 12px; color: var(--stg-text-secondary); margin-right: 4px; }
+#settings-page .path-preview-scenarios button {
+    padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line-a12); background: transparent;
+    color: var(--stg-text-secondary); font: inherit; font-size: 12px; cursor: pointer;
+}
+#settings-page .path-preview-scenarios button:hover { color: var(--text-bright); border-color: var(--line-a20); }
+#settings-page .path-preview-scenarios button[aria-checked="true"] {
+    color: var(--text-bright); border-color: rgba(var(--accent-rgb), .6); background: rgba(var(--accent-rgb), .14);
+}
+#settings-page .path-preview {
+    display: block; flex-basis: 100%; grid-column: 1 / -1; min-width: 0; margin-top: 8px;
+}
+#settings-page .path-preview[hidden] { display: none; }
+#settings-page .path-preview-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+#settings-page .path-preview-row + .path-preview-row { margin-top: 6px; }
+#settings-page .path-preview-path {
+    min-width: 0; max-width: 100%; overflow-wrap: anywhere; padding: 6px 10px; border-radius: var(--radius-md);
+    background: var(--well-a22); border: 1px solid var(--line-a08);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5;
+}
+#settings-page .path-preview-folder { color: var(--stg-text-secondary); }
+#settings-page .path-preview-file { color: var(--text-bright); }
+#settings-page .path-preview-sep { color: var(--fg-a25); margin: 0 1px; }
+#settings-page .path-preview-note { font-size: 11px; color: var(--stg-text-secondary); }
+#settings-page .path-preview-error { font-size: 12px; color: #f0a08f; }
+#settings-page input[type="checkbox"] { accent-color: var(--accent); }
+#settings-page button:focus-visible:where(:not([data-ui] *)), #settings-page input:focus-visible:where(:not([data-ui] *)),
+#settings-page select:focus-visible:where(:not([data-ui] *)), #settings-page textarea:focus-visible:where(:not([data-ui] *)) {
+    outline: 2px solid var(--accent) !important; outline-offset: 3px;
+}
+#settings-page .stg-search-results { margin-bottom: 18px; padding: 8px; border: 1px solid var(--line-a09); border-radius: var(--radius-lg); background: var(--stg-surface); }
+#settings-page .stg-search-results[hidden] { display: none; }
+#settings-page .stg-search-results button { display: block; width: 100%; text-align: left; padding: 12px; border: 0; border-radius: 7px; background: transparent; color: var(--text-bright); cursor: pointer; font: inherit; font-size: 13px; }
+#settings-page .stg-search-results button:hover { background: var(--elev-a06); }
+#settings-page .stg-search-results p { padding: 8px 12px; margin: 0; color: var(--stg-text-secondary); font-size: 13px; }
+#settings-page .stg-search-target { outline: 2px solid rgba(var(--accent-rgb),.55); outline-offset: 5px; scroll-margin-top: 30px; }
+@media (max-width: 900px) {
+    #settings-page .settings-content { padding: 20px 18px 60px !important; }
+    #settings-page .stg-tab { padding: 12px 10px !important; }
+}
+@media (max-width: 560px) {
+    #settings-page .settings-content { padding: 16px 12px 48px !important; }
+    /* #2187: the title takes the row and the status wraps under it; side by
+       side the status squeezed the title and a one-word title ran under it */
+    #settings-page .save-button { padding: 10px 12px; font-size: 12px; }
+    #settings-page .save-button svg { display: none; }
+    #settings-page .settings-group { padding: 16px !important; }
+}
+@media (prefers-reduced-motion: reduce) { #settings-page *, #settings-page *::before, #settings-page *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+
+#settings-page .header-actions { flex: 0 0 auto; }
+
+
+/* Legacy media pages require 960px; forms should fit beside the app sidebar. */
+.main-container:has(#settings-page.active),
+.main-content:has(#settings-page.active) { min-width: 0 !important; }
+
+/* Keep saving within reach while scrolling a long category. */
+
+/* the media server row on the video side: the music servers it hides there
+   (video-side.css) are offered on the Connections page's own row */
+body[data-side="video"] #settings-page [data-ui] :is(#navidrome-toggle, #soulsync-toggle) {
+  display: flex;
+}
+
+/* a source panel in its sheet: the sheet is the frame, the old page's box goes */
+#settings-page #src-modal-body .src-config-panel[data-ui],
+#settings-page #src-modal-body .src-config-panel[data-ui]:hover {
+  margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+}
+
+/* Settings > Library: spoken-word artists list */
+#audiobook-routes-list .abr-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+#audiobook-routes-list .abr-row > span { flex: 1; }
+#audiobook-routes-list .abr-remove { padding: 8px 12px; color: #ef5350; border-color: rgba(239, 83, 80, 0.3); }
+#audiobook-routes-list .abr-empty { color: var(--fg-a45); font-size: 0.85em; padding: 4px 0; }
+

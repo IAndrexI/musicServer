@@ -1,0 +1,472 @@
+/**
+ * the engine's connections to the browser and the server: real media
+ * elements, the playable and progress routes, localStorage and the
+ * lock screen. everything the engine needs from outside is here, in one
+ * place, so the engine itself stays testable.
+ */
+
+import { apiClient } from '@/app/api-client';
+import { appURL } from '@/platform/url-base';
+
+import type { FourKQuestion } from '../-ui/playback/fourk-ask';
+import type { EngineDeps, Playable, Quality, SavedPosition, TrackPick } from './engine';
+import type { Loudness } from './loudness';
+import type { Tracks } from './tracks';
+import type { MediaKind, PlayItem } from './types';
+
+import { progressPayload } from '../-lib/progress';
+import { askFourK } from '../-ui/playback/fourk-ask';
+import { deviceCaps, measuredKbps, rememberedFourK } from './auto-caps';
+import { getCachedTrackBlobUrl, getCachedTrackLoudness } from './crossfade';
+
+const STORE_PREFIX = 'ss-player:';
+const PLAYABLE_TIMEOUT_MS = 90_000;
+
+function createMedia(kind: MediaKind): HTMLMediaElement {
+  const el = document.createElement(kind);
+  if (el instanceof HTMLVideoElement) {
+    el.playsInline = true;
+    el.disablePictureInPicture = false;
+  }
+  return el;
+}
+
+/**
+ * this screen, to the converter: a new conversion from it stops the one it
+ * was watching before (hopping channels filled every slot, and the next one
+ * came up black)
+ */
+const SCREEN = (() => {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  }
+})();
+
+/** this screen's id: the converter's owner, and its watching-now session */
+export function screenId(): string {
+  return SCREEN;
+}
+
+function tagScreen(url: string): string {
+  if (!url.includes('/api/player/transcode/')) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}ps=${SCREEN}`;
+}
+
+async function playable(item: PlayItem, quality: Quality, pick: TrackPick): Promise<Playable> {
+  if (item.type === 'track') {
+    const cachedBlob = getCachedTrackBlobUrl(item.id);
+    if (cachedBlob) {
+      // its loudness came with its bytes; a song that came without asks for it
+      const loudness =
+        getCachedTrackLoudness(item.id) ?? (await trackLoudness(item.id).catch(() => null));
+      return { url: cachedBlob, duration: item.duration ?? null, via: 'cache', loudness };
+    }
+  }
+  if (item.type === 'podcast_episode') {
+    if (!item.url) throw new Error('This episode has no audio address.');
+    // podcast audio lives on the feed's host: the podcast side's checked proxy fetches it
+    return {
+      url: appURL(`/api/podcasts/audio-proxy?url=${encodeURIComponent(item.url)}`),
+      duration: item.duration ?? null,
+    };
+  }
+  // auto quality: what this screen can do and the speed to the server
+  // (videos only; a song plays as it is)
+  const video = item.type !== 'track' && item.type !== 'audiobook';
+  const auto: Record<string, string | number> = {};
+  if (quality === 'auto' && video) {
+    const caps = deviceCaps();
+    const kbps = await measuredKbps();
+    Object.assign(auto, caps, kbps ? { kbps } : {}, pick.cap ? { cap: pick.cap } : {});
+  }
+  // this item's own answer first (a reload mid-movie), then this device's
+  const carried = quality === 'auto' && video ? pick.confirm4k : undefined;
+  let answer: 'convert' | 'original' | null =
+    quality === 'auto' && video ? (carried ?? rememberedFourK()) : null;
+  if (answer) auto.confirm4k = answer;
+  let canConvert: boolean | undefined;
+  const ask = async (extra: Record<string, string | number>) => {
+    // after a step-down: the copy that was playing (pin), not a fresh pick
+    const pin = quality === 'auto' && video ? pick.pin : undefined;
+    const res = await apiClient.get(
+      `player/playable/${item.type}/${encodeURIComponent(pin ? pin.item : item.id)}`,
+      {
+        searchParams: {
+          ...(pin ? { part: pin.part } : item.part ? { part: item.part } : {}),
+          ...(quality !== 'original' ? { q: video ? quality : 'original' } : {}),
+          ...(pick.audio ? { audio: pick.audio } : {}),
+          ...(pick.burn !== null ? { burn: pick.burn } : {}),
+          ...(pick.delay ? { delay: pick.delay } : {}),
+          ...extra,
+        },
+        throwHttpErrors: false,
+        // finding the file can mean a sleeping drive spinning up (half a minute is normal)
+        timeout: PLAYABLE_TIMEOUT_MS,
+      },
+    );
+    return [
+      res,
+      (await res.json().catch(() => ({}))) as Partial<Playable> & {
+        success?: boolean;
+        message?: string;
+        needs_choice?: FourKQuestion;
+      },
+    ] as const;
+  };
+  let [res, body] = await ask(auto);
+  if (body.needs_choice) {
+    const q = body.needs_choice;
+    canConvert = q.options.includes('convert');
+    if (carried && q.options.includes('original')) {
+      // a reload mid-movie never asks again: the server won't convert it
+      // (the admin's never), so it carries on as it was
+      answer = 'original';
+    } else {
+      // converting a 4K file: the person's word first
+      answer = await askFourK(q);
+      if (!answer) throw new Error('Not played: converting this 4K video was declined.');
+    }
+    [res, body] = await ask({ ...auto, confirm4k: answer });
+  }
+  if (!res.ok || !body.success || !body.url) {
+    throw new Error(body.message || "This can't be played right now.");
+  }
+  return {
+    ...body,
+    url: tagScreen(appURL(body.url)),
+    fallback_url: body.fallback_url ? tagScreen(appURL(body.fallback_url)) : undefined,
+    ...(answer ? { fourK: { answer, ...(canConvert !== undefined ? { canConvert } : {}) } } : {}),
+  } as Playable;
+}
+
+/** one song's loudness (for a song played from the pre-cache) */
+async function trackLoudness(id: string): Promise<Loudness | null> {
+  if (!/^\d+$/.test(id)) return null;
+  const body = await apiClient
+    .get('player/loudness', { searchParams: { ids: id }, timeout: 5_000 })
+    .json<{ tracks?: Record<string, Loudness | null> }>();
+  return body.tracks?.[id] ?? null;
+}
+
+async function progress(item: PlayItem): Promise<SavedPosition | null> {
+  const body = await apiClient
+    .get('player/progress', { searchParams: { item_type: item.type, item_id: item.id } })
+    .json<{ progress?: { position_seconds: number; finished: boolean } | null }>();
+  const row = body.progress;
+  return row ? { position: row.position_seconds, finished: row.finished } : null;
+}
+
+async function tracks(item: PlayItem): Promise<Tracks> {
+  const body = await apiClient
+    .get(`player/tracks/${item.type}/${encodeURIComponent(item.id)}`, {
+      searchParams: item.part ? { part: item.part } : {},
+      timeout: 90_000,
+    })
+    .json<Partial<Tracks>>();
+  return {
+    audio: body.audio ?? [],
+    subtitles: body.subtitles ?? [],
+    // the file's own chapters, each with its picture once the server made it
+    chapters: (body.chapters ?? []).map((c) => ({
+      ...c,
+      thumb: c.thumb ? appURL(c.thumb) : null,
+    })),
+    // the skip markers (intro, credits, recap) the server picked
+    markers: body.markers ?? [],
+  };
+}
+
+async function subtitle(item: PlayItem, id: string): Promise<string> {
+  // an embedded subtitle is read out of the whole file the first time: give it time
+  return await apiClient
+    .get(`player/subtitle/${item.type}/${encodeURIComponent(item.id)}`, {
+      searchParams: { sub: id, ...(item.part ? { part: item.part } : {}) },
+      timeout: 600_000,
+    })
+    .text();
+}
+
+async function saveSubtitleDelay(item: PlayItem, id: string, ms: number): Promise<void> {
+  await apiClient.put(`player/subtitle-delay/${item.type}/${encodeURIComponent(item.id)}`, {
+    searchParams: { sub: id, ...(item.part ? { part: item.part } : {}) },
+    json: { delay_ms: ms },
+  });
+}
+
+/** where a converted stream (copied video) really starts if asked for ``t`` */
+async function transcodeStart(url: string, t: number): Promise<{ start: number; seek: number }> {
+  const [path, query] = url.split('?');
+  // a probe that never answers would leave the player on "resuming" for good
+  const res = await fetch(`${path}/start?${query ? `${query}&` : ''}t=${t}`, {
+    credentials: 'same-origin',
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`start probe ${res.status}`);
+  const body = (await res.json()) as { start?: number; seek?: number };
+  return { start: body.start ?? t, seek: body.seek ?? t };
+}
+
+/** into the credits: it counts as watched (fire and forget) */
+function watched(item: PlayItem) {
+  void fetch(appURL('/api/player/watched'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ item_type: item.type, item_id: item.id }),
+    keepalive: true,
+    credentials: 'same-origin',
+  }).catch(() => undefined);
+}
+
+/** fire and forget, and still sent when the page is closing (keepalive) */
+function save(item: PlayItem, position: number, duration: number | null, finished: boolean) {
+  const meta = {
+    title: item.title,
+    subtitle: item.subtitle,
+    artwork: item.artwork ?? undefined,
+    backdrop: item.backdrop ?? undefined,
+    href: item.href,
+    parent_id: item.parentId,
+    parent_title: item.parentTitle,
+  };
+  if (finished) {
+    void fetch(appURL('/api/player/progress/finish'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ item_type: item.type, item_id: item.id, meta }),
+      keepalive: true,
+      credentials: 'same-origin',
+    })
+      // saved as finished: now "rate it?" can ask (the server checks it was)
+      .then((res) => res.ok && announceFinished(item, []))
+      .catch(() => undefined);
+    return;
+  }
+  const payload = progressPayload(item.type, item.id, position, duration, meta);
+  if (!payload) return;
+  void fetch(appURL('/api/player/progress'), {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+    keepalive: true,
+    credentials: 'same-origin',
+  }).catch(() => undefined);
+}
+
+const store = {
+  get(key: string) {
+    try {
+      return localStorage.getItem(STORE_PREFIX + key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(STORE_PREFIX + key, value);
+    } catch {
+      /* private window: settings last the visit */
+    }
+  },
+};
+
+/**
+ * the elements' web audio. one context for the page (a browser allows only
+ * a few), and per element: source -> level (volume levelling) -> gain
+ * (volume past full) -> speakers, with an analyser on the side (what the
+ * music visuals read). made once per element, the first time something
+ * needs it: an element can be wired to only one.
+ */
+interface Graph {
+  ctx: AudioContext;
+  level: GainNode;
+  gain: GainNode;
+  analyser: AnalyserNode;
+}
+const graphs = new WeakMap<HTMLMediaElement, Graph>();
+let sharedCtx: AudioContext | null = null;
+
+/** levelling ramps: a change while playing glides over this time constant (s) */
+const LEVEL_RAMP = 0.12;
+
+function context(): AudioContext | null {
+  if (sharedCtx) return sharedCtx;
+  if (typeof AudioContext === 'undefined') return null;
+  try {
+    sharedCtx = new AudioContext();
+    return sharedCtx;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * may an element be wired now? once wired its sound goes only through the
+ * context, and a context the browser won't start plays nothing. so not
+ * before the page has had a click (autoplay rules), unless it's running.
+ */
+function mayWire(ctx: AudioContext): boolean {
+  if (ctx.state === 'running') return true;
+  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } })
+    .userActivation;
+  return ua ? ua.hasBeenActive : true;
+}
+
+function graph(el: HTMLMediaElement): Graph | null {
+  const have = graphs.get(el);
+  if (have) {
+    if (have.ctx.state === 'suspended') void have.ctx.resume();
+    return have;
+  }
+  const ctx = context();
+  if (!ctx || !mayWire(ctx)) return null;
+  try {
+    const level = ctx.createGain();
+    const gain = ctx.createGain();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.6;
+    ctx.createMediaElementSource(el).connect(level).connect(gain).connect(ctx.destination);
+    gain.connect(analyser);
+    const made = { ctx, level, gain, analyser };
+    graphs.set(el, made);
+    if (ctx.state === 'suspended') void ctx.resume();
+    // a context the browser held back plays nothing: start it on the next play
+    el.addEventListener('play', () => {
+      if (ctx.state === 'suspended') void ctx.resume();
+    });
+    return made;
+  } catch {
+    return null; // no web audio: no boost, no visuals that follow the music
+  }
+}
+
+function boost(el: HTMLMediaElement, gain: number) {
+  if (gain <= 1 && !graphs.has(el)) return;
+  const g = graph(el);
+  if (g) g.gain.gain.value = gain;
+}
+
+/** set a gain: at once (nothing is playing through it yet), or a glide */
+function setGain(node: GainNode, ctx: AudioContext, value: number, instant: boolean) {
+  const p = node.gain;
+  const now = ctx.currentTime;
+  p.cancelScheduledValues(now);
+  if (instant || ctx.state !== 'running') {
+    p.setValueAtTime(value, now);
+  } else {
+    p.setValueAtTime(p.value, now);
+    p.setTargetAtTime(value, now, LEVEL_RAMP);
+  }
+}
+
+/**
+ * volume levelling on an element, through web audio. false when it can't
+ * be (no web audio yet): the engine levels with the element's own volume
+ * then, which can turn down but never up.
+ */
+function level(el: HTMLMediaElement, linear: number, instant: boolean): boolean {
+  if (linear === 1 && !graphs.has(el)) return false;
+  const g = graph(el);
+  if (!g) return false;
+  setGain(g.level, g.ctx, linear, instant);
+  return true;
+}
+
+/**
+ * a crossfade's outgoing copy, levelled like the song it continues. wired
+ * for the fade only: the returned function lets it go
+ */
+function levelDetached(el: HTMLMediaElement, linear: number): (() => void) | null {
+  if (linear <= 1) return null; // turning down: the element's own volume does it
+  const ctx = context();
+  if (!ctx || ctx.state !== 'running') return null;
+  try {
+    const source = ctx.createMediaElementSource(el);
+    const gain = ctx.createGain();
+    gain.gain.value = linear;
+    source.connect(gain).connect(ctx.destination);
+    return () => {
+      try {
+        source.disconnect();
+        gain.disconnect();
+      } catch {
+        /* already gone */
+      }
+    };
+  } catch {
+    return null;
+  }
+}
+
+function analyser(el: HTMLMediaElement): AnalyserNode | null {
+  return graph(el)?.analyser ?? null;
+}
+
+/** a song heard here goes into the listening history, as a play from the old
+ *  web player does: the same endpoint, so one pile, one set of rules */
+async function listened(item: PlayItem, duration: number | null): Promise<number | null> {
+  const numeric = /^\d+$/.test(item.id);
+  const out = await apiClient
+    .post('library/log-play', {
+      json: {
+        track: {
+          id: item.id,
+          lib2_track_id: numeric ? Number(item.id) : null,
+          title: item.title,
+          artist: item.subtitle ?? '',
+          album: item.parentTitle ?? '',
+        },
+        duration_ms: duration ? Math.round(duration * 1000) : 0,
+        ...(item.playlistId ? { context: { type: 'playlist', id: item.playlistId } } : {}),
+      },
+    })
+    .json<{ play_id?: number | null }>();
+  return typeof out.play_id === 'number' ? out.play_id : null;
+}
+
+function counted(playId: number) {
+  void apiClient.post('library/log-play/eligible', { json: { play_id: playId } }).catch(() => {});
+}
+
+/** the "rate it?" question (-ui/ratings/rate-prompt.tsx) listens for this */
+export const FINISHED_EVENT = 'soulsync-player-finished';
+
+function announceFinished(item: PlayItem, queue: readonly PlayItem[]) {
+  window.dispatchEvent(new CustomEvent(FINISHED_EVENT, { detail: { item, queue } }));
+}
+
+/** a song played to its end: its album may just have been listened through */
+function ended(item: PlayItem, queue: readonly PlayItem[]) {
+  if (item.type === 'track') announceFinished(item, queue);
+}
+
+export function browserDeps(): EngineDeps {
+  return {
+    createMedia,
+    playable,
+    progress,
+    transcodeStart,
+    boost,
+    level,
+    levelDetached,
+    analyser,
+    tracks,
+    subtitle,
+    saveSubtitleDelay,
+    save,
+    ended,
+    watched,
+    listened,
+    counted,
+    store,
+    now: () => Date.now(),
+    mediaSession:
+      typeof navigator !== 'undefined' && 'mediaSession' in navigator
+        ? navigator.mediaSession
+        : null,
+    setInterval: (fn, ms) => window.setInterval(fn, ms),
+    clearInterval: (h) => window.clearInterval(h as number),
+  };
+}

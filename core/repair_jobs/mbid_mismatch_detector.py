@@ -1,0 +1,310 @@
+"""MBID Mismatch: the library's MusicBrainz ids, checked.
+
+When a wrong recording id sits in a file, media servers like Navidrome look
+the recording up and show its name instead of the file's title. When the files
+of one album carry different release ids, Navidrome splits the album.
+
+iss32-S01: the job was Nezreka's (87b39634a), retired with the legacy library
+and brought back native. It read every file's tags, asked MusicBrainz about
+every embedded id on every run, and stripped or rewrote the tags with its own
+codec. Now it asks two questions of the catalogue, and the files follow it:
+
+* **recording**: does the recording id the library holds for a track name
+  this track? Asked of MusicBrainz once per track and id, through the
+  recording fetcher (``mb_recordings``: the answer is stored and reused). An
+  approved finding clears the id in the catalogue, and Re-tag's writer takes
+  it out of the files (``write_approved(clear=...)``).
+* **album**: do an album's files carry the library's release id? The files'
+  stored tag snapshots are compared with the catalogue by Re-tag's own
+  comparison (``retag.stored_differences``), for albums whose files disagree
+  with each other (the split a media server shows). An approved finding hands
+  the file to Re-tag's writer for that one tag. An album the library has no
+  MusicBrainz release for is left alone: matching it is enrichment's.
+
+The rule this job follows, and a new one has to: docs/library-v2-data-flow.md
+(its checklist at the end) and docs/library-v2-job-map.md.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from contextlib import closing
+from difflib import SequenceMatcher
+from typing import Any, Dict, List, Optional
+
+from core.repair_jobs import register_job
+from core.repair_jobs.base import JobContext, JobResult, RepairJob, scoped_file_subjects
+from utils.logging_config import get_logger
+
+logger = get_logger("repair_job.mbid_mismatch")
+
+RECORDING_TAG = 'MUSICBRAINZ_RECORDING_ID'
+RELEASE_TAG = 'MUSICBRAINZ_RELEASE_ID'
+TITLE_SIMILARITY_THRESHOLD = 0.55
+#: snapshots one run may read again for files read before ids were kept
+MAX_FILE_READS = 2000
+
+
+def _normalize(s):
+    """Lowercase, strip whitespace and common suffixes for comparison."""
+    if not s:
+        return ''
+    s = s.lower().strip()
+    # Strip parentheticals like (Live), (Remastered), (feat. X)
+    s = re.sub(r'\s*\(.*?\)\s*', ' ', s)
+    # Strip brackets like [Deluxe Edition]
+    s = re.sub(r'\s*\[.*?\]\s*', ' ', s)
+    return s.strip()
+
+
+def _title_matches(file_title, mb_title, threshold=TITLE_SIMILARITY_THRESHOLD):
+    """Check if two titles are similar enough to be the same track."""
+    a = _normalize(file_title)
+    b = _normalize(mb_title)
+    if not a or not b:
+        return True  # Can't compare, assume OK
+    if a == b:
+        return True
+    return SequenceMatcher(None, a, b).ratio() >= threshold
+
+
+def _native_subjects(context: JobContext):
+    """Every indexed Library-v2 file of this run's scope."""
+    from core.library2.maintenance_subjects import active_file_subjects
+
+    return scoped_file_subjects(context, active_file_subjects(context.db, context.config_manager))
+
+
+def _snapshot_with_ids(conn, subject: Dict[str, Any], reads: List[int]) -> Dict[str, Any]:
+    """the file's stored tag snapshot, read again once (while the run's
+    budget lasts) when it was stored before snapshots kept the ids"""
+    from core.library2.tag_cache import stored_snapshot
+    return stored_snapshot(conn, subject['file_id'], subject.get('path'), subject.get('tags_json'),
+                           missing_tags_json=subject.get('missing_tags_json'),
+                           need='source_ids', budget=reads)
+
+
+@register_job
+class MbidMismatchDetectorJob(RepairJob):
+    job_id = 'mbid_mismatch_detector'
+    outage_services = ('musicbrainz',)
+    display_name = 'MBID Mismatch Detector'
+    description = "Finds wrong MusicBrainz ids in the library that cause media server mismatches"
+    help_text = (
+        'Checks the MusicBrainz recording id the library holds for each track against '
+        'MusicBrainz: when the id points to another song, media servers like Navidrome '
+        'show that song\'s name instead of the file\'s title. Each id is asked once and '
+        'the answer is kept, so later runs only ask about new ids.\n\n'
+        'Applying the finding removes the wrong id from the library, and Library Re-tag '
+        'takes it out of the files, so the media server falls back to their title and '
+        'artist tags.\n\n'
+        'A second pass looks at albums whose files carry different MusicBrainz release ids, '
+        'which makes Navidrome split one album into several, and lists the files whose id '
+        'is not the library\'s. Applying it has Library Re-tag write the library\'s release '
+        'id into them. An album the library has no MusicBrainz release for is left alone.\n\n'
+        'Requests to MusicBrainz are rate-limited.'
+    )
+    icon = 'repair-icon-mbid'
+    default_enabled = False
+    default_interval_hours = 168  # weekly
+    default_settings = {
+        'similarity_threshold': 0.55,
+    }
+    auto_fix = False
+    supports_file_scope = True
+
+    def scan(self, context: JobContext) -> JobResult:
+        result = JobResult()
+        try:
+            subjects = _native_subjects(context)
+        except Exception as e:
+            logger.error("V2 subject enumeration failed: %s", e, exc_info=True)
+            result.errors += 1
+            return result
+        settings = (context.config_manager.get(f'repair.jobs.{self.job_id}.settings', {})
+                    if context.config_manager else {}) or {}
+        threshold = float(settings.get('similarity_threshold', TITLE_SIMILARITY_THRESHOLD))
+        total = len(subjects)
+        if context.update_progress:
+            context.update_progress(0, total)
+        if context.report_progress:
+            context.report_progress(phase=f'Checking the MusicBrainz ids of {total} tracks...', total=total)
+        self._scan_recordings(context, result, subjects, threshold)
+        if not context.check_stop():
+            self._scan_album_releases(context, result, subjects)
+        if context.update_progress:
+            context.update_progress(total, total)
+        if context.report_progress:
+            context.report_progress(
+                scanned=total, total=total,
+                phase='Partial — retry unverified MBIDs' if result.stopped_early else 'Complete',
+                log_line=f'{result.findings_created} finding(s); {result.errors} verification errors',
+                log_type='success' if result.findings_created == 0 and result.errors == 0 else 'warning')
+        return result
+
+    def _scan_recordings(self, context, result, subjects, threshold):
+        """the library's recording id of each track, against what MusicBrainz says"""
+        from core.library2.mb_recordings import NoAnswer, recording_answer
+        seen = set()
+        client = context.mb_client
+        for i, subject in enumerate(subjects):
+            if context.check_stop():
+                return
+            # and on any item while musicbrainz is paused, not 99 items later
+            if (i % 100 == 0 or context.waiting_on_outage()) and context.wait_if_paused():
+                return
+            if context.update_progress and (i + 1) % 50 == 0:
+                context.update_progress(i + 1, len(subjects))
+            track_id = subject.get('track_id')
+            mbid = str(subject.get('musicbrainz_recording_id') or '').strip()
+            result.scanned += 1
+            if not mbid or track_id in seen:
+                continue
+            seen.add(track_id)
+            if client is None:
+                try:
+                    from core.musicbrainz_client import MusicBrainzClient
+                    client = MusicBrainzClient()
+                except Exception as e:  # noqa: BLE001
+                    logger.warning("MusicBrainz client not available: %s", e)
+                    result.errors += 1
+                    result.stopped_early = 'MusicBrainz client not available — cannot verify MBIDs'
+                    return
+            try:
+                with closing(context.db._get_connection()) as conn:
+                    answer = recording_answer(conn, int(track_id), mbid, client)
+                    conn.commit()
+            except NoAnswer as exc:
+                result.errors += 1
+                result.stopped_early = f'{exc} Verification is incomplete; retry this scan.'
+                if context.report_progress:
+                    context.report_progress(log_line=result.stopped_early, log_type='warning')
+                if 'server issue' in str(exc):
+                    return
+                continue
+            title = subject.get('title')
+            if not answer.get('found'):
+                self._recording_finding(context, result, subject, mbid, '[MBID not found]', '[Unknown]',
+                                        'MBID does not exist in MusicBrainz')
+            elif not _title_matches(title, answer.get('title'), threshold):
+                self._recording_finding(
+                    context, result, subject, mbid, answer.get('title'), answer.get('artist'),
+                    f'MBID points to "{answer.get("title")}" by {answer.get("artist")}, expected "{title}"')
+
+    def _scan_album_releases(self, context, result, subjects):
+        """files of one album whose release ids disagree: the ones that are
+        not the library's"""
+        from core.library2.retag import stored_differences
+        by_album = defaultdict(list)
+        for subject in subjects:
+            if subject.get('album_id'):
+                by_album[subject['album_id']].append(subject)
+        reads = [MAX_FILE_READS]
+        if context.report_progress:
+            context.report_progress(
+                phase=f'Checking album MBID consistency across {len(by_album)} albums...', log_type='info')
+        for album_id, entries in by_album.items():
+            if context.check_stop():
+                return
+            if len(entries) < 2:
+                continue
+            try:
+                with closing(context.db._get_connection()) as conn:
+                    snapshots = [(s, _snapshot_with_ids(conn, s, reads)) for s in entries]
+                    conn.commit()
+                    held = {(snap.get('source_ids') or {}).get(RELEASE_TAG) for _s, snap in snapshots}
+                    held.discard(None)
+                    held.discard('')
+                    if len(held) < 2:
+                        continue   # one id or none: nothing a media server splits on
+                    behind = []
+                    for subject, snapshot in snapshots:
+                        if not (snapshot.get('source_ids') or {}).get(RELEASE_TAG):
+                            continue   # a file without the id is Album Tag Consistency's
+                        differs = stored_differences(conn, int(subject['track_id']), snapshot, [RELEASE_TAG])
+                        if RELEASE_TAG in differs:
+                            behind.append((subject, *differs[RELEASE_TAG]))
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("album %s not checked: %s", album_id, exc)
+                result.errors += 1
+                continue
+            for subject, file_id, library_id in behind:
+                self._album_finding(context, result, subject, file_id, library_id, len(entries))
+
+    @staticmethod
+    def _identity(subject):
+        return {
+            'track_id': f"lib2:{subject.get('track_id')}",
+            'title': subject.get('title'),
+            'artist': subject.get('artist_name'),
+            'album': subject.get('album_title'),
+            'file_path': str(subject.get('path') or ''),
+            'album_thumb_url': subject.get('album_image') or None,
+            'artist_thumb_url': subject.get('artist_image') or subject.get('artist_thumb') or None,
+            'artist_id': subject.get('artist_id'),
+        }
+
+    def _create(self, context, result, subject, **finding):
+        if not context.create_finding:
+            return
+        try:
+            inserted = context.create_finding(
+                job_id=self.job_id, severity='warning', entity_type='track',
+                entity_id=f"lib2:{subject.get('track_id')}", file_path=str(subject.get('path') or ''),
+                **finding)
+            if inserted:
+                result.findings_created += 1
+            else:
+                result.findings_skipped_dedup += 1
+        except Exception as e:  # noqa: BLE001
+            logger.debug("Error creating MBID finding for %s: %s", subject.get('track_id'), e)
+            result.errors += 1
+
+    def _recording_finding(self, context, result, subject, mbid, mb_title, mb_artist, reason):
+        title = subject.get('title')
+        if context.report_progress:
+            context.report_progress(log_line=f'Mismatch: "{title}" has MBID for "{mb_title}"', log_type='error')
+        self._create(
+            context, result, subject, finding_type='mbid_mismatch',
+            title=f'MBID mismatch: {title or "Unknown"}',
+            description=(f'The library holds a MusicBrainz recording id for "{title}" by '
+                         f'{subject.get("artist_name") or "Unknown"} that points to "{mb_title}" by '
+                         f'{mb_artist}. Media servers like Navidrome then show the wrong track name.'),
+            details={**self._identity(subject), 'mbid': mbid, 'mb_title': mb_title,
+                     'mb_artist': mb_artist, 'reason': reason})
+
+    def _album_finding(self, context, result, subject, file_mbid, library_mbid, total):
+        title = subject.get('title')
+        self._create(
+            context, result, subject, finding_type='album_mbid_mismatch',
+            title=f'Album MBID mismatch: {title or "Unknown"}',
+            description=(f'Track "{title}" by {subject.get("artist_name") or "Unknown"} on album '
+                         f'"{subject.get("album_title") or "Unknown"}" carries another MusicBrainz '
+                         'Album Id than the library holds for the album, and than other files of it. '
+                         'This causes media servers like Navidrome to split the album.'),
+            details={**self._identity(subject), 'wrong_mbid': file_mbid, 'library_mbid': library_mbid,
+                     'total_tracks_with_mbid': total,
+                     'reason': f'the library holds {library_mbid}; this file carries {file_mbid}'})
+
+    def estimate_scope(self, context: JobContext) -> int:
+        try:
+            return len(_native_subjects(context))
+        except Exception:
+            return 0
+
+
+def apply_recording_fix(db, track_id: Optional[int], details: Dict[str, Any]) -> Dict[str, Any]:
+    """the catalogue half of a wrong recording id: cleared while it still
+    holds the id the finding names. The file follows through Re-tag."""
+    mbid = str(details.get('mbid') or '')
+    if track_id is None or not mbid:
+        return {'success': False, 'error': 'The finding names no library track or id'}
+    cleared = bool(db.clear_track_recording_mbid_if_matches(track_id, mbid))
+    return {'success': True, 'action': 'removed_mbid', 'cleared': cleared,
+            'message': (f'Removed wrong MBID ({mbid[:8]}…) from '
+                        f'"{details.get("title", "unknown")}" — was pointing to '
+                        f'"{details.get("mb_title", "unknown")}"')}
+
+
+__all__ = ["MbidMismatchDetectorJob", "RECORDING_TAG", "RELEASE_TAG", "apply_recording_fix"]

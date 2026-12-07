@@ -1,0 +1,383 @@
+registerDocsSection({
+    id: 'sync',
+    needs: 'music.playlist_sync',
+    title: 'Playlist Sync',
+    icon: '🔄',
+    pages: [
+        {
+            id: 'sync-overview',
+            title: 'Overview',
+            lede: 'Import playlists from Spotify, YouTube, Tidal, Qobuz, Deezer, Beatport, YouTube Music, iTunes, and your media server — then mirror, refresh, and download them on a schedule.',
+            body: `
+The Sync page imports playlists from **Spotify**, **YouTube**, **YouTube Music**, **Tidal**, **Qobuz**, **Deezer**, **Beatport**, **iTunes** links, **ListenBrainz**, and **Last.fm** — as well as **Server Playlists** from your connected media server and track lists from files. Once imported, playlists are **mirrored** — they persist in your SoulSync instance and can be refreshed, discovered, and synced to your wishlist for downloading.
+
+![The Sync page's Mirrored view with the mirrored playlists and source filter chips](sync-overview.jpg)
+
+## The sync lifecycle
+
+::: steps
+1. **Import** a playlist via **+ Add playlist**: paste a link, or open a connected account and press **Import** on a playlist
+2. The playlist becomes **mirrored**, saved with its track list, and you land on it under **Mirrored**
+3. It **identifies itself** in the background: each track is matched to official metadata, no button needed
+4. **Sync & download** pushes it to your media server and downloads what's missing
+5. Optionally set up **auto-sync** so the playlist refreshes and re-syncs on a schedule
+:::
+
+Source tabs only find playlists. Everything you do with a playlist (identify, sync, download, schedule) happens on the imported copy under **Mirrored**, so there's one place to look.
+
+> [!TIP]
+> Spotify-sourced playlists are auto-discovered at confidence 1.0 during refresh — no separate discovery step needed.
+`
+        },
+        {
+            id: 'sync-spotify',
+            title: 'Spotify Playlists',
+            lede: 'Load your Spotify library with one click and download or sync any playlist.',
+            body: `
+If Spotify is connected, opening the Spotify panel from **+ Add playlist** lists your playlists with their cover art and track count.
+
+- **Import** brings a playlist into SoulSync and opens it under **Mirrored**, where it identifies itself and **Sync & download** does the rest
+- A playlist that's already in says **In SoulSync**; clicking it opens it
+- **Import all** brings in every playlist that isn't in yet
+- Nothing is imported until you ask: loading the list doesn't create any mirrors
+- **Keep your own copy** (the button on a playlist's cover) puts it in **My Playlists** instead of Mirrored: an editable playlist that never refreshes from the source, so **Sync & download** leaves its songs as they are. Good as a base to build on. The songs remember where they came from, so identifying them stays exact. Offered on the account, link, ListenBrainz and Last.fm tabs; Beatport has its own frozen copy, **Save snapshot**
+
+![The Spotify tab before sign-in, reporting no playlists found](sync-spotify.jpg)
+
+> [!TIP]
+> Spotify-sourced playlists are auto-discovered at confidence 1.0 during refresh — no separate discovery step needed.
+`
+        },
+        {
+            id: 'sync-spotify-public',
+            title: 'Spotify Public Links',
+            lede: 'Sync any public Spotify playlist or album by URL — no Spotify account or OAuth required.',
+            body: `
+Sync Spotify playlists and albums **without OAuth credentials**. Paste any public Spotify playlist or album URL and SoulSync will load the tracks for download. Useful when you don't want to connect a Spotify account, or want to sync from someone else's public playlist.
+
+![The Add a playlist modal with its paste-a-link field for public playlist URLs](sync-spotify-public.jpg)
+
+- Paste any \`open.spotify.com/playlist/...\` or \`open.spotify.com/album/...\` URL
+- Works without Spotify API credentials
+- Pasting a link imports it straight away and opens it under **Mirrored**; pasting one that's already in just opens it
+- Previously loaded URLs appear in the history bar for quick re-access
+`
+        },
+        {
+            id: 'sync-youtube',
+            title: 'YouTube Playlists',
+            lede: 'Paste a YouTube playlist URL and let SoulSync parse it and match tracks to official metadata.',
+            body: `
+Paste a YouTube playlist URL into the input field and click **Parse Playlist**. SoulSync extracts the track list, imports it, and opens it under **Mirrored**, where each track is matched to official metadata in the background.
+
+![Mirrored playlists filtered to YouTube, showing the Morning Run playlist](sync-youtube.jpg)
+
+> [!WARNING]
+> YouTube titles are often non-standard (e.g. "Artist - Song (Official Video)"). The [discovery pipeline](#sync-discovery) handles most of these, but edge cases may need manual fixes.
+`
+        },
+        {
+            id: 'sync-tidal',
+            title: 'Tidal Playlists',
+            lede: 'Load your Tidal playlists once Tidal is authenticated in Settings.',
+            body: `
+Requires Tidal authentication in Settings. Once connected, click **Refresh** to list your Tidal playlists, then **Import** the ones you want (or **Import all**). Refresh only lists them; nothing is fetched or mirrored until you import.
+
+![Mirrored playlists filtered to Tidal, showing the Focus Flow playlist](sync-tidal.jpg)
+
+Like YouTube playlists, Tidal playlists go through the [discovery pipeline](#sync-discovery) to match tracks to official metadata before syncing.
+
+> [!NOTE]
+> There is no quality selector on the sync page — download quality comes from your global quality profile in Settings → Quality.
+`
+        },
+        {
+            id: 'sync-deezer',
+            title: 'Deezer Playlists',
+            lede: 'Your personal Deezer playlists, loaded with the same ARL token you use for downloads.',
+            body: `
+If you have a **Deezer ARL token** configured (Settings → Connections → Sources), the Deezer panel, opened from **+ Add playlist**, lists your personal playlists, working just like Spotify's.
+
+![The Deezer tab asking for an ARL token in Settings before playlists can load](sync-deezer.jpg)
+
+- Requires an ARL token (a browser cookie from deezer.com, configured in Settings → Connections → Sources)
+- **Import** loads the playlist's tracks (a big one takes a while, with progress shown) and opens it under **Mirrored**
+- Tracks include full album metadata with release dates, cover art, and proper organization
+
+> [!TIP]
+> The ARL token is the same one used for Deezer downloads. If Deezer is already configured as a download source, your playlists appear automatically.
+`
+        },
+        {
+            id: 'sync-deezer-link',
+            title: 'Deezer Link',
+            lede: 'Import any public Deezer playlist by URL — no ARL token needed.',
+            body: `
+Import any public Deezer playlist by URL without needing an ARL token. Paste a Deezer playlist URL and click **Load Playlist**: SoulSync loads it, imports it and opens it under **Mirrored**.
+
+![The Add a playlist modal with a Deezer playlist URL pasted and recognised](sync-deezer-link.jpg)
+
+- Paste any \`deezer.com/playlist/...\` URL or raw playlist ID
+- Pasting one that's already in opens it instead of loading it again
+- Previously loaded URLs appear in the history bar for quick re-access
+`
+        },
+        {
+            id: 'sync-listenbrainz',
+            title: 'ListenBrainz',
+            lede: 'Browse and import playlists from your ListenBrainz account.',
+            body: `
+If ListenBrainz is configured in Settings, **+ Add playlist** opens a ListenBrainz panel:
+
+- **Your Playlists** — playlists you've created on ListenBrainz
+- **Collaborative** — playlists shared with you by other users
+- **Created For You** — auto-generated playlists based on your listening history
+
+![Mirrored playlists filtered to ListenBrainz, showing the Weekly Discovery playlist](sync-listenbrainz.jpg)
+
+Each playlist has an **Import** button (or **Open** once it's in), and **Import all** brings in everything not in yet. Importing opens it under **Mirrored**, where it identifies itself in the background. A rolling series (Daily Jams, Weekly Jams, Weekly Exploration) is one playlist in SoulSync: importing any day or week files it under the series, and refreshing it picks up the newest one. **Last.fm Radio** works the same way.
+
+ListenBrainz tracks are matched against Spotify/iTunes using a **4-strategy search**: direct match, swapped artist/title, album-based lookup, and extended fuzzy search. Discovered tracks sync to your library like any other playlist.
+`
+        },
+        {
+            id: 'sync-beatport',
+            title: 'Beatport',
+            lede: 'Deep electronic-music integration: browse charts and genres, match tracks, and download.',
+            body: `
+The Beatport tab provides deep integration with electronic music content across three views:
+
+## Browse
+
+Featured content organized into sections:
+
+- **Hero Tracks** — featured highlight tracks
+- **New Releases** — latest additions to the catalog
+- **Featured Charts** — curated editorial charts
+- **DJ Charts** — charts created by DJs and producers
+- **Top 10 Lists** — quick top picks across genres
+- **Hype Picks** — trending underground tracks
+
+## Genre Browser
+
+Browse 12+ electronic music genres (House, Techno, Drum & Bass, Trance, and more) with per-genre views: Top 10 tracks, staff picks, hype rankings, latest releases, and new charts.
+
+## Charts
+
+Top 100 and Hype charts with full track listings.
+
+## Importing a list
+
+Opening a chart, top 10 or release list imports it into SoulSync and lands you on it under **Mirrored**, where it identifies itself like any other playlist. Opening one that's already in just opens it. A live list (Top 100, Hype 100, a genre's top 10) stays live: refreshing the playlist pulls today's list. To keep today's version as it is, use **⋯ → Save snapshot** in the playlist's window; that saves a copy that never changes.
+
+![The Beatport tab with its chart carousel, Top 100 and Hype entries and Top 10 lists](sync-beatport.jpg)
+
+> [!NOTE]
+> Beatport data is cached for 24 hours (not configurable). The system automation **Refresh Beatport Cache** runs every 24 hours to keep content fresh.
+`
+        },
+        {
+            id: 'sync-import-file',
+            title: 'Import from File',
+            lede: 'Turn a CSV, M3U, plain text track list, or NewPipe backup into mirrored playlists.',
+            body: `
+Import track lists from **CSV, TSV, M3U/M3U8, or plain text files**, or your playlists from a **NewPipe backup**. Drag and drop a file or click to browse. SoulSync parses the file, lets you preview and map columns, then creates a mirrored playlist for discovery and download.
+
+![The Add a playlist modal's import-from-file option for CSV, TSV, TXT and M3U files](sync-import-file.jpg)
+
+- **CSV/TSV** — auto-detects columns; map Artist, Title, and Album from dropdowns
+- **M3U/M3U8** — read automatically: artist, title, and duration come from \`#EXTINF\` lines (or the file name for simple playlists). Players disagree on the order of an \`#EXTINF\` line: most write Artist - Title, iTunes writes Title - Artist. SoulSync works out which from the file paths and shows it above the preview as **Lines read as**, where you can turn it round. Round-trips with SoulSync's own M3U export
+- **Text files** — one track per line; choose Artist–Title or Title–Artist order and separator (dash, tab, pipe, etc.)
+- **NewPipe backup** — the ZIP from NewPipe's *Settings → Backup and restore → Export* (or the \`newpipe.db\` inside it). Every local playlist is listed; tick the ones you want and each becomes its own mirrored playlist. Importing a newer backup later **updates** those mirrors instead of adding copies. Bookmarked YouTube playlists are only a link in the backup, so add those from the YouTube tab
+- Preview parsed tracks before importing
+- Name your playlist and it becomes a mirrored playlist for sync
+`
+        },
+        {
+            id: 'sync-mirrored',
+            title: 'Mirrored Playlists',
+            lede: 'Every imported playlist is saved as a mirror — refreshable, schedulable, and download-aware.',
+            body: `
+Every playlist you import is **mirrored**. The Mirrored tab is where playlists are managed: source-branded cards, live identification status, and download progress. A freshly imported playlist opens here, already identifying itself in the background.
+
+- Re-parsing the same playlist URL updates the existing mirror — no duplicates
+- Cards show live state: Discovering, Discovered, Downloading, Downloaded
+- Download progress survives page refresh
+- Each profile has its own mirrored playlists
+
+![The mirrored playlist grid with source-branded cards and live status](sync-mirror.jpg)
+
+## Where each track stands
+
+Open a playlist and the line under its title says where its tracks are: **in library**, **wishlisted**, **need a match** or **not downloaded**. Click a part of it to see just those tracks.
+
+- Tracks nothing has checked against your library yet show **not checked yet**. Opening the playlist checks them right then (they read **being checked…** meanwhile), so you don't have to sync first
+- A track marked **not downloaded** by that check is looked at again on a later open, so a song you downloaded since shows up as **in library** without a sync
+- **In library** is SoulSync's answer, your server playlist is your server's. After a sync SoulSync reads the server playlist back, and when they differ a second line says so: **not on the Jellyfin playlist** (your server doesn't know that file under the id SoulSync has yet: scan the library on the server, then in SoulSync, then press **Sync again**) and **share a file with another track** (two tracks matched the same file, and a server playlist holds a file once). Click either to see those tracks. A track your server hasn't scanned yet is never sent to it, and in **Find & Add** it shows as **Not on server yet** until it has been scanned
+- **Sync & download** is the one button for the whole job: refresh from the source, identify, push to your server and download what's missing
+
+## Identification
+
+**Identify** (or **View identification**) matches each track to a song on your metadata source. In that window, **Identified** means the song was matched there. It doesn't mean you own it; that's checked when you download or sync.
+
+- **Push to server** sends the identified songs you already have to the playlist on your media server. Nothing downloads
+- **Download Missing Tracks** opens the download window. It shows straight away which songs you have and which are missing, and **Add to Wishlist** only queues the missing ones (turn on **Force Download All** to queue everything). The server playlist picks up the new songs on the next push or sync
+- **Clear & re-identify** in a card's **⋯** menu throws the identification away and opens the window to run it again
+
+## Server playlists
+
+The **Server** tab lists the playlists on your media server. Open one to compare it with the SoulSync playlist that syncs to it: matched, missing and extra tracks side by side, with Find & Add, swap, unmatch, reorder and M3U export. When two source tracks match the same song in your library (a playlist that lists a song twice, or its album and single cuts), the server holds it once, so its count is lower than the source's with nothing missing: those rows are marked **Same song as #N**, and the **Same song** pill shows only them.
+
+On Plex, an admin also gets **Tag in Plex**: it adds a mood (the playlist's name, or one you type) to every song on the playlist, in Plex only, never in your files. Then make a Plex smart playlist on *Mood is <tag>* and add rules on top, like dropping songs rated under three stars and adding ones rated three and up.
+
+**Open editor** is also on a mirrored playlist and on its card in the source tab it came from. For a playlist that hasn't synced yet there is no server playlist to edit, so the editor shows each song next to the library track it will sync as instead. Swap any of them for another version you have (the extended mix over the radio edit), pick one for a song it didn't find, or mark one as *not this one* so the sync downloads it. Your picks are used when you sync.
+
+- **Your playlist's order goes to the server**: drag songs in one of **My Playlists**, or sort it (Title, Artist, **Shuffled** and the rest) and press **Save as playlist order**, then sync. In Reconcile mode the server playlist is put in that order too, songs added on the server stay at the end. A mirrored playlist does the same with its source's order, so a Spotify playlist that gets re-ordered comes out in the new order on the server after its next sync
+- **Adopt into My Playlists**: a playlist made on the server instead of in SoulSync offers to be adopted. It becomes one of your playlists under the same name, each track stays paired with the server track it came from (so a sync never drops one it can't match), and syncing it updates that same server playlist
+- Smart playlists, and any playlist the server won't let you edit, are never offered for adoption. The server builds those, so they stay as they are
+- On Jellyfin, a playlist SoulSync makes is private to the account it syncs as. To share one with everyone, open it in Jellyfin and turn on public there: later syncs update it in place and leave that alone. Playlists older versions made are public; change them the same way if you want them private
+
+## Shared playlists
+
+One of **My Playlists** can be shared with other profiles on this server. Open it and press **Share**, pick a profile and what they can do:
+
+- **Can edit**: they add, remove and reorder songs. The playlist shows up in their **My Playlists** and in the add-to-playlist picker
+- **Can play**: they play it, shuffle it and can keep a copy of their own (**Copy to My Playlists**)
+- Only you (the owner) rename it, change its cover, description and settings, sync it to your server or delete it. You can change anyone's role or take them off in **Share**
+- Each song shows a small face for who added it, and the line under the title says what changed last (**Sam added 3 songs**). Open it to see who's on it and the last few changes
+- Someone it was shared with can **Leave playlist** from its ⋯ menu or its card. Songs they added stay
+- If your profile is deleted, the playlist goes to the editor who joined first. With no editor, it goes with your profile
+- Mirrored playlists follow their source, so they can't be shared; copy one to My Playlists first. Liked Songs and request lists can't be shared either
+- A kids profile on a shared playlist doesn't see your explicit songs, and a profile with its own library plays its own copies, never yours
+- When login is required, a member can't see who else is on the server, so they add people by typing the profile name
+
+## Don't count plays from this playlist
+
+A switch in any playlist's **Settings** (yours or mirrored). Songs you play from that playlist in SoulSync's player stay out of your listening history, so they never reach your stats, Daily Mixes, recommendations, blends or Last.fm and ListenBrainz scrobbles. Good for a sleep playlist or the kids' songs. It works like a **Private session**, only for the one playlist, and it counts for everyone the playlist is shared with. Plays from a music app or the phone and TV app still count, because those don't say which playlist they came from
+
+## Cover art
+
+A playlist uses its source's own artwork when the source has one (Spotify, Tidal, Deezer, Qobuz, YouTube, YouTube Music, iTunes and Beatport do), and keeps it current when the playlist refreshes. Without one, the card shows a collage of the playlist's album covers.
+
+To put your own cover on any playlist (mirrored, yours, or a request list), open it and click **Change cover** on the cover: upload a JPG, PNG or WebP, pick one of its songs' artwork, or paste an image link.
+
+- Your cover stays when the playlist refreshes, and syncs to Plex, Jellyfin or Navidrome on its next sync
+- **Restore original cover** (in the same menu, the **⋯** menu, or the playlist's **Settings**) puts the source's artwork back, and the next sync sends it to your server. A playlist with no source artwork goes back to its collage
+- A request list made from a playlist keeps that playlist's cover and its original
+
+Pick **Generate cover art** from a playlist card's **⋯** menu, or the **⋯** inside an open playlist. Two styles: **From the album art** (the default) is made right here from the playlist's own album covers, the four it uses most in a grid washed in their colour, at once, offline and with no mark. **AI image** reads the playlist's genres, mood and era from your library (and the playlist's name) and asks [Pollinations](https://pollinations.ai) for an image.
+
+- It opens as a preview. **Try another** paints it again in a different style; **Use this cover** keeps it
+- The playlist's name and where it's from ("Tidal playlist") go across the top. **Show name on cover** in the preview takes them off or puts them back without making a new image
+- A generated cover is your cover like any other: it stays through refreshes, syncs to your server, and **Restore original cover** undoes it
+- Free with no setup: one image every 45 seconds, with a small Pollinations mark in the corner. A key from enter.pollinations.ai in **Settings → Connections** (the Pollinations service) removes both
+
+## Rotating playlists
+
+Some playlists change on their own: a weekly chart, a discovery mix, a Beatport top 100. Turn on **Rotating** in a playlist's **Settings** (the gear inside the playlist, or **Settings** in its **⋯** menu) and SoulSync cleans up after it: a song this playlist downloaded is removed from your library once it leaves the playlist.
+
+- It only touches files this playlist downloaded. Music that was already in your library is never removed
+- A song is kept if it is still in any other playlist you mirror (on any profile), if you played it twice or more, or if anyone on your media server favourited it, rated it or put it in a playlist
+- If SoulSync can't tell (the play count is unknown, the playlist's track list is empty), the song is kept
+- The Settings row shows what it will do before you turn it on: how many downloaded songs have left, how many will be removed, and why the rest stay
+- It runs through the **Expired Download Cleaner** on the Tools page, which turns on with the first rotating playlist. **Dry run** is on by default, so removals show up as findings for you to approve. Turn dry run off there to have files deleted automatically
+- **Rotating keep played** in the cleaner's settings decides whether listening keeps a song. It is on by default. Turn it off and a song that left the playlist is removed however often you played it. Favourites, ratings and other playlists still keep it
+- **Rotating playlist wait** in the cleaner's settings is how long a song must be gone before it is removed. The default is one day, so a sync that came back short can't cost you files
+- Works on mirrored playlists and on **My Playlists**, where removing a song by hand counts as leaving. Request lists and Liked Songs can't be rotating
+- Personalized playlists (Daily Mixes, Hidden Gems, Time Machine and the rest) synced by the **Personalized playlist pipeline** automation: tick **Rotating** in that automation, and each playlist it syncs cleans up after itself the same way. One you imported into your mirrored playlists uses its own Settings switch instead
+- A song still in one of your personalized playlists is kept by it, rotating or not, so the cleaner's retention window never removes a song a mix is still playing you
+- Use **Reconcile** or **Replace** sync mode with Rotating. **Append only** keeps every song in the server playlist, and a song in a server playlist is kept while curation signals are on
+
+## Bootlegs, edits and unofficial remixes
+
+Some tracks are in no catalog: a bootleg, a DJ edit, an unofficial remix. Discovery can't match them, so they wait in the **Wing It Pool**, and picking the original there would download the wrong recording. Turn on **Find uncatalogued tracks** in a playlist's **Settings** and SoulSync looks for them by the playlist's own artist and title instead.
+
+- It searches the same sources your downloads use, on every sync and again whenever the wishlist runs, until the track turns up
+- A file is only taken when its name says it is that exact version: the whole title, the credit in brackets ("MIZE Remix"), and one of the artists. A file that names another version (a different remix, live, slowed, instrumental) is passed over, and so is the original
+- When the playlist gives a length, the file has to be within seven seconds of it
+- The file is tagged from the playlist's text and is not looked up by name afterwards, so a remix is never retagged as the studio release
+- It is off by default and set per playlist. Tracks a catalog does have are matched and downloaded as before
+- A track that isn't found stays in the playlist and in the pool, where **Fix Match** still works
+
+## Auto-sync schedules
+
+Mirrored playlists can refresh and re-sync on a schedule from **More → Bulk schedule** in the page header:
+
+- Pick an interval per playlist — from every hour up to weekly (1, 2, 4, 8, 12, 16, 24, 48, 72, or 168 hours)
+- Weekly schedules let you choose specific days
+- Scheduled runs refresh the playlist, run discovery on new tracks, and sync them to your wishlist — fully hands-free (unless you've turned off **Add missing tracks to the wishlist during sync** in Settings → Discovery → Playlists)
+`
+        },
+        {
+            id: 'sync-history',
+            title: 'Sync History',
+            lede: 'A log of every sync operation — what ran, when, and how it went.',
+            body: `
+**More → Activity** in the page header opens a modal with two tabs. **Syncs you ran** shows every playlist sync, album download, and wishlist processing operation with timestamps, track counts, and completion status; **Scheduled runs** covers auto-sync pipeline runs.
+
+![The Activity modal's Syncs you ran tab with found, downloaded and failed counts for each run](sync-history.jpg)
+
+- Shows playlist name, source, track count, and completion stats
+- Filter by source (Spotify, YouTube, Tidal, etc.)
+- Entries update in-place when the same playlist is re-synced
+`
+        },
+        {
+            id: 'sync-m3u',
+            title: 'M3U Export',
+            lede: 'Export any mirrored playlist as an M3U file for external players and media servers.',
+            body: `
+Export any mirrored playlist as an **M3U file** for use in external media players or media servers. Open **Download Missing** on a playlist and use the **📋 Export as M3U** button in the download-missing modal.
+
+![A mirrored playlist's card menu with the Export option](sync-m3u.jpg)
+
+M3U files reference the actual file paths in your library, so they work with any M3U-compatible player.
+
+- **Auto-Save** — enable **Auto-save M3U file when downloading playlists** in Settings → Discovery → Playlists (the "M3U files" card) and M3U files regenerate automatically when downloading playlists
+- **Manual Export** — the export button in the download-missing modal creates an M3U file on demand, even when auto-save is disabled
+
+> [!NOTE]
+> Albums are skipped — they're already grouped by your media server.
+`
+        },
+        {
+            id: 'sync-discovery',
+            title: 'Discovery Pipeline',
+            lede: 'How raw playlist titles become matched, official metadata ready to download.',
+            body: `
+For non-Spotify playlists (YouTube, Tidal, Deezer links, files), tracks need to be **discovered** before syncing. Discovery matches raw titles to official Spotify/iTunes metadata using fuzzy matching with a 0.7 confidence threshold.
+
+![The Wing It Pool: discovery's best-effort guesses linking source tracks to catalogue metadata, held for review before they stick. Late Night Drive has 20 guesses waiting and none resolved yet](sync-discovery.jpg)
+
+::: steps
+1. Import a playlist (YouTube, Tidal, or any non-Spotify source)
+2. Click **Discover** on the playlist card (or automate it with the "Discover Playlist" action)
+3. SoulSync matches each track to official metadata — results are cached globally, so a track discovered once never needs re-matching
+4. **Sync** the playlist — only discovered tracks are included; unmatched tracks are skipped
+:::
+
+When the playlist comes from the same service as your metadata source, discovery skips the search and looks each track up by its own id: a **Deezer** playlist with Deezer as the source, a **Spotify** playlist with Spotify, and an **Apple Music** (iTunes link) playlist with iTunes. The id is the exact track, so the search can't miss it or pick the wrong version. Apple Music ids are looked up 50 at a time in your **Storefront country** (Settings → Connections → iTunes / Apple Music); a track that store doesn't carry falls back to the normal search.
+
+A track identification couldn't find is skipped by a download too. **Download Missing Tracks** says so first when some aren't identified: **Retry, then download** tries just those again (a lookup that failed earlier often works the second time) and carries on into the download, and **Download the rest** downloads what's identified now. **Sync & download** retries them on every run by itself.
+
+> [!TIP]
+> Chain automations for hands-free operation: Refresh Playlist → Playlist Changed → Discover → Discovery Complete → Sync.
+`
+        },
+        {
+            id: 'sync-explorer',
+            needs: 'music.explorer',
+            title: 'Playlist Explorer',
+            lede: 'Browse every playlist across all sources in one visual tree.',
+            body: `
+A visual tree-based browser for exploring playlists across all sources. Navigate through your server playlists, Spotify playlists, and mirrored playlists in a unified interface.
+
+It opens from the **Playlists** page: the tree button at the top right, beside Playlist tools. **Playlists** at the top of the explorer takes you back. It has no entry of its own in the sidebar.
+
+![The Playlist Explorer listing every playlist with its track counts per source](sync-explorer.jpg)
+
+Click any playlist to expand and view its tracks, then download or sync directly — without jumping between tabs.
+`
+        },
+    ]
+});

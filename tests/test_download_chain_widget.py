@@ -1,0 +1,322 @@
+"""One download-chain editor for all three media types.
+
+Music, video and audiobooks each store the same thing — a mode plus an ordered
+list of sources — and each had its own editor:
+
+  * music      a drag list with status dots, cogs and per-source toggles
+  * audiobooks arrow buttons and a checkbox, no drag, no status
+  * video      a third implementation inside a pop-up on the video side only
+
+Same concept, three looks, three behaviours, three places to keep in step. This
+is one widget with three adapters; the adapters are the only part that differs,
+because where the chain is read from and written back to is the only real
+difference between them.
+
+A chain of one IS single-source mode. There is no separate mode switch, because
+mode and order were never independent: a user choosing one source and a user
+dragging one source into the chain mean the same thing.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from tests.support.settings_page import index_with_settings_page
+
+_ROOT = Path(__file__).resolve().parents[1]
+_KINDS = ("music", "video", "audiobooks")
+
+
+def _rule(css: str, selector: str) -> str:
+    """The body of a TOP-LEVEL rule.
+
+    Anchored to the start of a line, because the mobile overrides repeat these
+    selectors indented inside a media query — and they now sit earlier in the
+    file, so a plain split found the override and reported the base rule as
+    missing its own declarations.
+    """
+    m = re.search(rf"^{re.escape(selector)}\s*{{([^}}]*)}}", css, re.M)
+    assert m, f"no top-level rule for {selector}"
+    return m.group(1)
+
+
+def _read(rel: str) -> str:
+    return (_ROOT / rel).read_text(encoding="utf-8", errors="ignore")
+
+
+@pytest.fixture(scope="module")
+def js():
+    return _read("webui/src/features/settings/shell.ts")
+
+
+@pytest.fixture(scope="module")
+def index():
+    # the Settings page is React (SETTINGS_PORT.md step V4c): read in its place
+    return index_with_settings_page()
+
+
+# the chain, the tiles and the sources model are React since step 7a
+# (SETTINGS_PORT.md): the contracts below now read those files
+_TABS = "webui/src/features/settings/tabs/"
+
+
+@pytest.fixture(scope="module")
+def model():
+    return _read(_TABS + "sources-model.ts")
+
+
+@pytest.fixture(scope="module")
+def tab():
+    return _read(_TABS + "sources-tab.tsx")
+
+
+@pytest.fixture(scope="module")
+def downloads():
+    return _read(_TABS + "downloads-tab.tsx")
+
+
+def _body(src: str, marker: str) -> str:
+    """a function's text, from marker to its matching closing brace"""
+    start = src.index(marker)
+    # the body's brace: after the parameter list (which may hold destructuring
+    # and type braces) or an arrow
+    m = re.compile(r"\)\s*\{|=>\s*\{").search(src, start)
+    assert m, f"{marker} has no body"
+    depth = 0
+    for i in range(m.end() - 1, len(src)):
+        if src[i] == "{":
+            depth += 1
+        elif src[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[start:i + 1]
+    raise AssertionError(f"{marker} has no end")
+
+
+def _kinds(model: str) -> str:
+    return model.split("export const CHAIN_KINDS", 1)[1].split("\n};", 1)[0]
+
+
+def _chain(tab: str) -> str:
+    """the chain widget component, up to the tiles that follow it"""
+    return tab.split("export function ChainWidget(", 1)[1].split("// ── the Sources tab's tiles", 1)[0]
+
+
+def _step(tab: str) -> str:
+    return _body(tab, "const step = (id: string, position: number, total: number) =>")
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_every_media_type_is_a_tab(model, kind):
+    assert f"\n  {kind}: {{" in _kinds(model)
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_each_kind_can_read_and_write_itself(model, kind):
+    """the source list is in CHAIN_KINDS; reading is loadChain, writing commit"""
+    block = _kinds(model).split(f"\n  {kind}: {{", 1)[1].split("\n  },", 1)[0]
+    assert "sources:" in block, f"{kind} has no source list"
+    load = _body(model, "async function loadChain()")
+    commit = _body(model, "function commit(order: string[])")
+    reads = {"music": "model.getState().music", "video": "readVideo()",
+             "audiobooks": "audiobookChain()"}[kind]
+    writes = {"music": "writeMusic(order)", "video": "writeVideo(",
+              "audiobooks": "writeAudiobooks(order)"}[kind]
+    assert reads in load, f"{kind} cannot load its chain"
+    assert writes in commit, f"{kind} cannot save its chain"
+
+
+def test_video_saves_to_its_own_store(model):
+    """Video settings live in video.db, not app_config, so it cannot ride the
+    settings page's save — it has to post to its own endpoint."""
+    video = _body(model, "async function writeVideo(")
+    assert "/api/video/downloads/config" in video
+    assert "store." not in video
+
+
+def test_music_and_audiobooks_ride_the_page_save(model):
+    """Both are app_config keys the settings POST already handles. Writing them
+    a second way would be a second source of truth. music goes through the
+    settings store, audiobooks too (step 8c)."""
+    music = _body(model, "function writeMusic(")
+    assert "store.patch('download_source'" in music
+    assert "/api/" not in music, "music should not post on its own"
+    commit = _body(model, "function commit(order: string[])")
+    books = commit.split("kind === 'audiobooks'", 1)[1].split("\n", 1)[0]
+    assert "writeAudiobooks" in books and "/api/" not in books
+    assert "store.patch('audiobooks'" in _body(model, "function writeAudiobooks(")
+
+
+def test_music_keeps_feeding_the_state_the_rest_of_the_page_reads(model):
+    """the tiles and Test all read the music chain from the model, so a chain
+    edit has to update it as well as save it, or the tiles go stale."""
+    music = _body(model, "function writeMusic(")
+    assert "set({ music: order.slice(), mode, secondary: pair.secondary })" in music
+
+
+def test_one_source_means_single_mode(model):
+    """The stored `mode` is still a real field the backends read, so a chain of
+    one has to write the source name rather than 'hybrid'."""
+    music = _body(model, "function writeMusic(")
+    assert "order.length > 1 ? 'hybrid'" in music
+    video = _body(model, "async function writeVideo(")
+    assert "order.length > 1" in video
+
+
+# ---------------------------------------------------------------------------
+# The editors it replaced
+# ---------------------------------------------------------------------------
+
+def test_the_video_overlay_no_longer_edits_the_chain():
+    """Two editors for one setting is the drift this removes. The overlay keeps
+    a read-only summary and points at the new tab."""
+    vss = _read("webui/static/video/video-service-status.js")
+    assert "_vssSetSource = function" not in vss
+    assert "_vssMode = function" not in vss
+    assert "function wireHybridDrag" not in vss
+    assert "Settings" in vss and "Downloads" in vss
+
+
+def test_nothing_still_calls_the_removed_video_handlers():
+    """A dead onclick is a button that looks live and does nothing."""
+    for rel in ("webui/static/video/video-service-status.js", "webui/index.html"):
+        src = _read(rel)
+        for dead in ("_vssSetSource('", "_vssMode('", "wireHybridDrag()"):
+            assert dead not in src, f"{dead} still referenced in {rel}"
+
+
+def test_the_legacy_music_list_is_gone(index, js):
+    """REPLACED in step 7a. the hidden legacy list stayed only because
+    buildHybridSourceList owned the connection probing the tiles read. that
+    state is in the React sources model now, so the list, its two hidden
+    selects and the code that fed them are gone, not hidden."""
+    for el in ("hybrid-source-list", "hybrid-primary-source", "hybrid-secondary-source",
+               "hybrid-settings-container"):
+        assert f'id="{el}"' not in index, el
+    assert "function buildHybridSourceList" not in js
+
+# ---------------------------------------------------------------------------
+# It reads as a flow, not a list
+# ---------------------------------------------------------------------------
+
+def test_the_legacy_music_list_is_really_hidden():
+    """`hidden` alone did not work: .hybrid-source-list sets `display: flex`,
+    and a class rule with display outranks the browser's own [hidden] rule, so
+    the old widget rendered underneath the new one."""
+    css = _read("webui/static/style.css")
+    assert ".hybrid-source-list[hidden]" in css
+    rule = css.split(".hybrid-source-list[hidden]", 1)[1].split("}", 1)[0]
+    assert "display: none" in rule and "!important" in rule
+
+def test_the_source_dropdown_is_gone(index, js):
+    """REPLACED in step 7a. the chain IS that setting: one source in it means
+    "<that source> only", two or more means hybrid. the hidden select only
+    stayed as the transport saveSettings read download_source.mode from. the
+    model holds the mode now and saves it, so the select is gone."""
+    assert 'id="download-source-mode"' not in index
+    assert "download-source-mode" not in js
+
+
+def test_the_audiobook_mode_dropdown_went():
+    """the hidden audiobook mode select and its empty arrow-list home went
+    (settings-bic phase 4, DESIGN 3.3): the audiobook order on Downloads
+    writes the same key, so nothing was lost with them"""
+    panel = _read(_TABS + "library-audiobooks.tsx")
+    for gone in ('id="audiobook-download-mode"', 'id="audiobook-hybrid-rows"',
+                 'id="audiobook-hybrid-container"'):
+        assert gone not in panel
+    model = _read(_TABS + "sources-model.ts")
+    assert "'download_source.mode': order.length > 1 ? 'hybrid' : order[0] || 'torrent'," in model
+
+
+def test_mode_is_still_persisted(model, js):
+    """the select going must not stop download_source.mode being saved: the
+    chain saves mode, the legacy primary and secondary, and the order, and the
+    page save no longer sends any of them."""
+    music = _body(model, "function writeMusic(")
+    for key in ("mode,", "hybrid_primary: pair.primary", "hybrid_secondary: pair.secondary",
+                "hybrid_order: order.slice()"):
+        assert key in music, key
+    body = js.split("async function saveSettings", 1)[1]
+    # step 7g: every music download_source key is React now, so the page save
+    # has no top-level download_source block at all (audiobooks keep theirs,
+    # nested deeper)
+    assert not re.search(r"^        download_source: \{", body, re.M)
+    # and no music chain key anywhere in it
+    code = re.sub(r"//[^\n]*", "", body)
+    for key in ("hybrid_primary:", "hybrid_secondary:"):
+        assert key not in code, key
+
+
+def test_the_widget_drives_the_audiobook_transport(model, js):
+    """REPLACED in step 7a, again in 8c: the audiobook chain is a settings key
+    now, written through the store with the mode it implies; the bridge
+    settings.js gave the chain is gone."""
+    commit = _body(model, "function commit(order: string[])")
+    assert "writeAudiobooks(order)" in commit
+    write = _body(model, "function writeAudiobooks(")
+    assert "'download_source.mode': order.length > 1 ? 'hybrid' : order[0] || 'torrent'" in write
+    assert "setAudiobookChain" not in js
+
+def test_a_hidden_form_group_is_actually_hidden(index):
+    """The "Download Source" select used to be marked hidden in the markup and
+    was on screen anyway: #settings-page .form-group sets display:flex, and a
+    class rule with display outranks the browser's own [hidden] styling, so the
+    attribute did nothing. Exactly the trap .hybrid-source-list hit on this same
+    page. Any form-group the page hides is affected, so the guard stays though
+    that select is gone (step 7a), and so is the audiobook mode select (phase 4).
+    """
+    css = _read("webui/static/style.css")
+    rule = _rule(css, "#settings-page .form-group[hidden]")
+    assert "display: none" in rule and "!important" in rule
+
+    # and the thing that made it visible is still the reason we need the guard
+    base = _rule(css, "#settings-page .form-group")
+    assert "display: flex" in base
+
+    # the page's last hidden form-group (the audiobook mode select) went in
+    # settings-bic phase 4; the rule stays for the old tabs' markup
+
+def test_the_chain_opens_on_the_side_you_are_standing_on(model):
+    """the chain kind defaults to 'music', so a video user opening Downloads got
+    the MUSIC chain and the music-only behaviour group beneath it - on a widget
+    whose entire purpose is being shared by both sides.
+
+    An explicit tab pick still wins; the side only supplies the default."""
+    fn = _body(model, "function syncKindToSide()")
+    assert "data-side" in fn and "video" in fn
+    assert "if (model.getState().kindChosen) return;" in fn
+
+    load = _body(model, "async function loadChain()")
+    assert "syncKindToSide();" in load, "the default is never applied"
+
+    switch = model.split("switchChain(kind) {", 1)[1].split("\n    },", 1)[0]
+    assert "kindChosen: true" in switch, "a manual pick would be overridden"
+
+
+def test_the_downloads_tab_is_shared_without_needing_a_marker():
+    """REVERSED, and this is the good kind of reversal.
+
+    video-side.css used to hide every music element on the downloads tab unless
+    it carried data-shared. Nothing carried it, so the shared chain widget - the
+    entire point - never appeared on the video side. The first fix was to add
+    data-shared to three wrappers.
+
+    The better fix is that the tab is simply shared. The blanket rule is gone and
+    so is data-shared: a shared tab needs no marker announcing it, and a marker
+    that must be remembered on every new wrapper is a bug waiting to be written
+    again. The per-tab rules for the tabs that genuinely differ still stand."""
+    css = _read("webui/static/video/video-side.css")
+    # strip comments first: the note explaining why the rule was removed mentions
+    # both strings, and matching your own explanation is not a test.
+    rules = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    for shared in ('downloads', 'sources', 'library', 'quality'):
+        assert f'data-stg="{shared}"' not in rules, f"the {shared} tab is being gated again"
+    assert "data-shared" not in rules
+    # Connections is the last tab still genuinely side-specific. Library left
+    # this list when it grew folders and templates of its own; Quality left it
+    # when the gating turned out to be hiding two cards both called "Quality"
+    # that could never appear on screen together.
+    for tab in ("connections",):
+        assert f'[data-stg="{tab}"]' in css, f"lost the {tab} rule"

@@ -1,0 +1,616 @@
+registerDocsSection({
+    id: 'import',
+    needs: 'music.import',
+    title: 'Import Music',
+    icon: '📥',
+    pages: [
+        {
+            id: 'imp-setup',
+            needs: 'admin',
+            title: 'Import Folder',
+            lede: 'Drop audio files in a folder — or upload from your browser — and SoulSync identifies and files them.',
+            body: `
+Set your **import folder path** in Settings → Library → Folders. Drop audio files you want to import into it. Album folders (e.g. \`Artist - Album/\`), loose files that share an album tag, and single files each become one item in the inbox.
+
+You can also **upload from the browser**: drop files or a folder anywhere on the list, or use **Add files** / **Add a folder**. A dropped folder keeps its name, so an album lands as one item.
+
+![Import page header with the import folder path and Add files drop strip](imp-setup.jpg)
+
+The strip under the page header shows the folder, how many items and files are in it, and the auto-import switch.
+
+![Import inbox showing the items waiting in the import folder](imp-staging.jpg)
+
+> [!TIP]
+> **Files not showing up?** The page says so when it cannot read a folder. On a bind mount that is nearly always ownership: the folder's owner has to match the container's PUID/PGID (TrueNAS datasets are usually owned by the \`apps\` user, uid 568, while the container defaults to 1000).
+`
+        },
+        {
+            id: 'imp-workflow',
+            title: 'The Inbox',
+            lede: 'One row per item, with its state and the actions it earns.',
+            body: `
+![Import inbox rows with their states and per-item actions](imp-workflow.jpg)
+
+| State | Meaning |
+|-------|---------|
+| **Waiting** | Nobody has looked at it yet. Auto-import will, or you can identify it yourself. |
+| **Needs review** | A probable match (70–90%). Approve it, fix it in the matcher, or dismiss it. |
+| **Needs identifying** | Tags, folder name, and fingerprint all came up empty. Identify it in the matcher. |
+| **Importing** | Tagging and moving files, with the live track list. |
+| **Failed** | The import did not finish. Retry it, or fix the match. |
+| **Imported** / **Dismissed** | History. |
+
+**Needs attention** is the default filter and shows only what needs a person. Tick rows to approve or dismiss several at once, or to import waiting singles straight from their own tags. **Show files** opens the per-file list with length, bitrate, and size.
+
+Keyboard: \`j\`/\`k\` move, \`x\` tick, \`a\` approve, \`d\` dismiss, \`Enter\` opens the matcher.
+
+The **Import Needs Attention** automation trigger fires whenever the watcher leaves something for you, so a notification can reach you without opening the page.
+`
+        },
+        {
+            id: 'imp-auto',
+            needs: 'admin',
+            title: 'Auto-import',
+            lede: 'Let the watcher identify and import high-confidence matches on its own.',
+            body: `
+With the switch on, a watcher checks the folder on a timer, identifies each item from its tags, folder name, or AcoustID fingerprint, matches the files to the release's tracklist, and imports anything above the **confidence line** on its own.
+
+![Auto-import switch in the Import page header strip](imp-auto.jpg)
+
+- Between 70% and the confidence line, it **waits for review**
+- Below 70%, it **needs identifying**
+
+A folder imports as one album. When the release it picked is missing some of the folder's songs, the same album's other editions are tried first, and the one that holds the most of the folder wins. Files no edition holds stay in the import folder, and **What happened** on the row lists each one with the reason. **Retry** and **Fix match** keep what's left on the release the rest of the folder went to, so the album never ends up split over two releases in your library.
+
+The gear opens the settings: the confidence line, how often the folder is checked, whether matches import without asking, and which quality profile they are checked against.
+`
+        },
+        {
+            id: 'imp-matching',
+            title: 'The Matcher',
+            lede: 'Match your files to the right release, track by track.',
+            body: `
+**Identify**, **Fix match**, and the per-file "Open in the matcher" link all open the same page: the release on the left, its tracklist on the right.
+
+- **Release** — the pick, with the other candidates under it. Click one to swap. Search when none fit; pick a specific source to bypass the primary one.
+- **Tracks** — each release track beside the file matched to it, with the file's own length and bitrate. A length that differs from the release is flagged.
+- **Files without a track** — drag one onto a track, or tap it and then the track. The × takes a file off a track.
+
+Under the table, **before it imports**: where each file will land on your naming template, which tags the release will change, and which tracks your library already has (kept or replaced by quality). **Show details** lists it per track.
+
+**Import** tags the matched files with the release's metadata (title, artist, album, track number, cover art) and moves them into your library on the standard file template. Files without a track stay in the import folder.
+
+![The matcher pairing release tracks with your files](imp-matching.jpg)
+`
+        },
+        {
+            id: 'imp-singles',
+            title: 'Singles',
+            lede: 'Single files get the same matcher with track candidates instead of releases.',
+            body: `
+A single file gets the same matcher with track candidates instead of releases. Pick the track it is and import — or pick nothing and it imports from its own tags.
+
+![The matcher in singles mode with track candidates](imp-singles.jpg)
+`
+        },
+        {
+            id: 'imp-textfile',
+            needs: 'music.playlist_sync',
+            title: 'Import from Text File',
+            lede: 'Turn a CSV, TSV, TXT, or M3U playlist into a mirrored playlist on the sync page.',
+            body: `
+The sync page's **Import Playlist from File** tab takes a **CSV**, **TSV**, **TXT**, or **M3U/M3U8** file and mirrors it as a playlist (source \`file\`):
+
+::: steps
+1. Drop the file on the tab or browse to select it. It's parsed entirely in the browser — nothing is uploaded.
+2. Tune the reading: for **TXT** files pick the line format (**Artist - Title** or **Title - Artist**) and the separator — \` - \` , \` — \`, \`|\`, or \`/\`. For **CSV/TSV**, the column delimiter (tab, semicolon, or comma) is sniffed automatically, then map columns to **Track**, **Artist**, **Album**, **Duration**, or **Skip**.
+3. Preview every parsed row, give the playlist a name (M3U files pre-fill it), and import — the playlist lands in your **mirrored playlists** on the sync page, ready to match and download.
+:::
+
+![Add a playlist from a CSV, TSV, TXT or M3U file](imp-textfile.jpg)
+`
+        },
+    ]
+});
+
+registerDocsSection({
+    id: 'player',
+    needs: 'music.access',
+    title: 'Media Player',
+    icon: '▶️',
+    pages: [
+        {
+            id: 'player-controls',
+            title: 'Playback Controls',
+            lede: 'An always-available sidebar player plus a full-screen Now Playing experience.',
+            body: `
+The sidebar media player is always visible when a track is loaded. It shows album art, track info, a seekable progress bar, and playback controls (play/pause, previous, next, volume, repeat, shuffle).
+
+![Mini-player pill with album art, progress bar and playback controls](player-sidebar.jpg)
+
+Click the sidebar player to open the **Now Playing modal** — a full-screen experience with large album art, ambient glow (dominant color from cover art), a frequency-driven audio visualizer, and expanded controls.
+
+![Now Playing view with large album art and ambient glow](player-nowplaying.jpg)
+`
+        },
+        {
+            id: 'player-streaming',
+            title: 'Streaming & Sources',
+            lede: 'Audio streams the file on SoulSync disk — with a Navidrome fallback when it is not there.',
+            body: `
+Playback serves the **local file on SoulSync's disk**: the browser asks \`/api/library/play\` for a track and the audio streams from \`/stream/audio\`.
+
+![Now Playing details pane showing the track's source and format](player-streaming.jpg)
+
+- **Navidrome fallback** — when the file isn't on SoulSync's disk (e.g. the library isn't mounted into the container) and Navidrome is the active media server, playback falls back to streaming via Navidrome's own Subsonic-compatible stream API — no disk mount needed. Plex and Jellyfin have no such fallback, so their files must be reachable on SoulSync's disk.
+
+The browser auto-detects which audio formats it can play. Album art, track metadata, and ambient colors are all pulled from your server in real time.
+
+**Lyrics** in Now Playing come from the first place that has them:
+
+1. the \`.lrc\` (synced) or \`.txt\` (plain) file beside the song
+2. lyrics embedded in the file's own tags: ID3 USLT and synced SYLT (MP3), LYRICS or UNSYNCEDLYRICS (FLAC, Ogg, Opus), and the lyrics atom (M4A). Files tagged by beets or Picard often carry these only
+3. LRClib
+
+An \`[offset:]\` line in LRC lyrics is honoured, so lyrics that run early or late line up. When LRClib finds lyrics for a song in your library, SoulSync saves them as a \`.lrc\` (or \`.txt\`) beside the file, so the next play needs no lookup. It never overwrites a sidecar you already have, skips locked albums and folders it can't write to, and never changes the audio file. Turn it off in Settings, Library, Post-Processing: **Save lyrics the player finds as .lrc files beside library songs** (it's also off whenever .lrc files are turned off for downloads).
+
+**Lyrics made with Whisper.** When LRClib has nothing for a song, SoulSync can write synced lyrics from the audio itself, on your server (Settings > Library > Tags, off by default). It uses the Whisper models from Library > Subtitles. Singing over a band is harder than speech: **large-v3** hears the most words, while the turbo and distil models are quicker but drop lines. Pick the model and the language for lyrics there too. **Separate the vocals first** splits each song into vocals and music (Sample Studio's separator) and transcribes only the vocals: far more words come through over a band, at the cost of about the song's own length on a server without a graphics card. **Skip the quiet parts first** runs a speech detector before transcribing, which saves time without a graphics card but can miss singing over loud music, so it's off unless you turn it on.
+`
+        },
+        {
+            id: 'player-queue',
+            title: 'Queue & Smart Radio',
+            lede: 'Manage the queue, or let Smart Radio keep the music going.',
+            body: `
+Add tracks to the queue from the Enhanced Library Manager or download results. Manage the queue in the Now Playing modal: reorder, remove individual tracks, or clear all.
+
+**Smart Radio** mode (toggle in the queue header) automatically adds similar tracks when the queue runs out, based on genre, mood, style, and artist similarity. Playback continues seamlessly.
+
+**Repeat modes**: Off → Repeat All (loop queue) → Repeat One. **Shuffle** randomizes the next track from the remaining queue.
+
+![The queue list inside Now Playing](player-queue.jpg)
+`
+        },
+        {
+            id: 'player-levelling',
+            title: 'Volume Levelling',
+            lede: 'Every song at the same loudness, without flattening albums.',
+            body: `
+**One queue across your devices.** The music queue you play in the browser is kept on the server for your profile, the same place music apps keep theirs. Music opens with **Continue from <device>** when another device (a phone app, a car, another browser) left a queue in the last three days: it plays that queue here from the same song and spot. **Not now** hides it until that device's queue changes. Only songs you may play come back. One browser plays one thing: starting music in one tab pauses the others.
+
+While music plays in the player's full-screen now playing, it rests after 45 seconds with no mouse, key or touch: the controls fade away and the visual, the cover and the title stay, like a screen saver. Any input brings them back. With now playing open and something playing, the screen is kept awake (where the browser allows it) and lets the display sleep again once you pause or close it.
+
+The player at \`/player\` levels songs with the ReplayGain SoulSync already measures and writes on import. Set it in the player's **Settings, You, Music** (saved with your profile, so every screen and the Android app follow):
+
+- **Off**: songs play as they were mastered.
+- **Track**: every song at the same loudness.
+- **Album**: each album at the same loudness, its quiet and loud songs kept as the artist made them.
+- **Smart** (the default): album levelling while an album plays in order, song levelling on shuffle, playlists and mixes. An album run inside a playlist counts as an album.
+
+**Target loudness** is where levelled songs land (Standard is -18 LUFS, the ReplayGain reference; Loud matches streaming apps). **Pre-amp** adds or takes a little on top. **Prevent clipping** never turns a song up past the point its loudest moment would distort.
+
+A song whose file has no ReplayGain is measured in the background (one at a time, lowest priority; a scan or sync pauses it), and straight away the first time it's played. Until then it plays a little quieter rather than louder than the rest. With Apply ReplayGain tags on (Settings, Library, Processing), what it measures is also written into the file as ReplayGain tags (R128 for Opus), so other players level it too; a hand-tagged file or album is never touched, and a file that already has ReplayGain keeps its own. Turn it on later and what was measured while it was off goes into the files too, without measuring again, and Write Tags adds it as well. Off, nothing is written into your files: the ReplayGain Filler or the library page's ReplayGain buttons do that when you ask, and the Filler uses what was already measured instead of running ffmpeg again.
+
+To stop the background measuring, turn off **Measure loudness in the background** (Settings, Library, Tags and artwork, Loudness). Songs that weren't measured then play a little quieter, as above.
+
+**Level video loudness** does the same for films and videos: the video Loudness maintenance job measures each file's main audio in the background, and very quiet or very loud videos play at one level.
+
+Opus files get their gain as R128 tags (RFC 7845), which Opus players read; older REPLAYGAIN tags in Opus files are still read. Subsonic apps (Symfonium, Feishin and others) get the same gains. Stats for nerds shows the level applied to what's playing. Levelling is off while casting: the TV plays the file as it is.
+`
+        },
+        {
+            id: 'player-background-work',
+            title: 'Background Work',
+            lede: 'Intros, loudness, song analysis and preview thumbnails, worked out while streams have room.',
+            body: `
+SoulSync prepares a lot in the background: it finds intros and credits, measures loudness, analyses every song and makes video preview thumbnails. All of it steps aside for people watching and listening.
+
+**Smart** (the default) watches the machine rather than waiting for nobody to be playing. A conversion running on the CPU, a player that starts buffering, low memory or a busy CPU pause the heavy work on the spot, mid-file, and it carries on where it was once there has been room for a while. A song playing or a direct play doesn't stop it, and a conversion on the GPU leaves the CPU free. A library scan or a playlist sync holds it too.
+
+The other choices: **When nobody is playing** (waits until every screen has stopped), **Nights only** (1 to 7 am) and **Always** (never steps aside, for a machine with room to spare). Pick one in player setup's **Extras** step, or Settings, Server, Background work.
+
+Every job takes what matters first: something someone just played, then what was added lately, then what people watch, then the rest, newest first.
+
+A file it can't reach (a NAS that's switched off) isn't counted as failed: it's looked at again on a later pass, and a run of them rests the job for ten minutes rather than racing through the library. A run of real failures rests it too, longer each time. Stopping or restarting SoulSync ends any work that was paused; a half done file starts over next time.
+
+**See it live:** admins get a **Working in the background** strip at the top of the web UI's notification pane: music, video and enrichment, each with what it is on right now, how far along, how long is left, and why it is waiting when it is. Music and video have a pause button.
+`
+        },
+        {
+            id: 'player-auto-quality',
+            title: 'Auto Quality',
+            lede: 'The right copy and the right quality for each screen and connection.',
+            body: `
+**Auto** is the default video quality. The player tells the server what it can do (its screen, the formats it plays, whether it shows HDR) and the speed it measured to the server, and the server picks:
+
+1. **A copy that plays as it is**, with no converting at all: the tallest one that fits the screen and the connection, even another library's copy of the same film. A 1080p screen that can play the 4K file plays it and scales it down itself.
+2. **Otherwise the least converting**: the smallest copy that is still big enough, converted to 1080p, 720p or 480p to suit the screen and the connection.
+
+The speed is measured with a 2 MB download from the server, at most every ten minutes, so it covers your server's upload as well as the device's download. If playback keeps stalling, Auto steps down a rung at the same spot (1080p, 720p, then 480p) and stays there for ten minutes. It converts the file that was playing rather than switching to another copy, so a copy on a sleeping drive never makes you wait half a minute.
+
+**Converting 4K**: when the only way to play something is converting a 4K file, the player asks first: convert it, play the original (when the device might manage it), or ask for a smaller copy in another movie library so next time nothing needs converting. Tick **Remember for this device** to stop being asked. Admins choose Ask first, Just convert or Never in Settings, Server, Converting. Never means never: a fixed 1080p, 720p or 480p on a 4K file is refused too.
+
+The answer holds for the whole movie: a step-down after stalling never asks again. After **Play the original**, a step-down converts it at the lower rung instead, or stops stepping when the server doesn't convert 4K. A 4K file's first step down is 1080p.
+
+Pick **Original** or a fixed quality in the player's quality menu to turn Auto off on that device.
+`
+        },
+        {
+            id: 'player-preview-thumbnails',
+            title: 'Preview Thumbnails',
+            lede: 'The pictures above the seek bar, made in the background.',
+            body: `
+A small picture every 10 seconds of a video, shown above the seek bar as you drag. Each library chooses (player setup, Extras): **Off**, **New** (videos added from now on, the default, so a full drive isn't filled by surprise), **New + played** (new ones plus anything someone watches) or **Everything**. YouTube videos have their own row.
+
+Only B-frames are skipped while decoding, so a two-hour film takes under a minute and a few MB, and the pictures are accurate to the second. HDR is tone mapped.
+
+**Where they go:** beside the video, in a folder named like the video with .trickplay on the end (the same layout Jellyfin uses, so each reads the other's). They move with the video when SoulSync renames it. A drive with less than 5% (at least 20 GB) free, or a read-only folder, sends them to SoulSync's own folder instead, which keeps to 10 GB. You can also keep them all in SoulSync's folder, or point that folder at another drive. With no room anywhere a video is skipped, said why in the notification pane, and looked at again a day later.
+
+A video that already has thumbnails (Jellyfin's, at any size) is counted done and not made again, and SoulSync only ever replaces its own 320 set: Jellyfin's other sizes in the same folder are never touched.
+`
+        },
+        {
+            id: 'player-song-analysis',
+            title: 'Song Analysis',
+            lede: 'Tempo, key, waveform and where each song really starts and ends, for the whole library.',
+            body: `
+Every song is analysed in the background (on by default; it only adds a few KB a song to the database): its tempo, musical key, a waveform, and where it really starts and ends, for smoother transitions. New songs go first and a song you play jumps the queue.
+
+A tempo or key already tagged in the file wins: on a test of 400 songs the tags agreed with the music services 98% of the time, the analysis 67% (87% allowing half and double tempo). The services' tempo comes next, and the analysis fills the rest. Both answers are kept with where each came from.
+
+**Writing tags:** a confident tempo or key can be written into a file that is missing it. By default only files added from now on are written; you can include your whole library or switch it off. A hand-tagged file or album is never touched, and a tag already there is never replaced.
+
+**Analyse now** on a song runs straight away, even while the background work is paused for a stream.
+`
+        },
+        {
+            id: 'player-shortcuts',
+            title: 'Keyboard Shortcuts',
+            lede: 'Control playback without touching the mouse.',
+            body: `
+![The always-available mini-player controlled by these shortcuts](player-sidebar.jpg)
+
+| Key | Action |
+|-----|--------|
+| \`Space\` | Play / Pause |
+| \`→\` | Seek forward 5s |
+| \`←\` | Seek backward 5s |
+| \`N\` | Next track in queue |
+| \`P\` | Previous track in queue |
+| \`↑\` | Volume up |
+| \`↓\` | Volume down |
+| \`M\` | Mute / Unmute |
+| \`Escape\` | Close Now Playing modal |
+
+**Media Session API** — SoulSync integrates with your OS media controls (lock screen, system tray) for play/pause, next/previous, and seek.
+`
+        },
+    ]
+});
+
+registerDocsSection({
+    id: 'player-home-videos',
+    needs: 'everyone',
+    title: 'Home Videos',
+    icon: '🎥',
+    pages: [
+        {
+            id: 'home-what',
+            title: 'Your Home Videos',
+            lede: 'Clips from your phone or camera, by the day they were filmed.',
+            body: `
+**Home videos** is a page of its own in the player's sidebar (on a phone, under **More**). It shows:
+
+- **On this day**: clips filmed on today's date in earlier years, with how long ago.
+- **Folders**: each folder your clips sit in is an album, so the way you sorted them on disk carries over. Open one to see it in order, play it all, or download the whole album.
+- **The timeline**: every clip by month, newest first, with the day it was filmed, its length and how far you got.
+
+Switch between **Timeline** and **Folders** at the top, or type in **Find a video** to search names, notes and folders.
+
+Home videos are never looked up on TMDB or anywhere else, never matched, renamed or moved. A clip is named from its file: a camera's name like \`VID_20261031_183012\` becomes "Oct 31, 2026, 6:30 PM" until someone names it. The date comes from the clip itself (its own creation time), else a date in the name, else the file's date. The picture is a frame a few seconds in, made in the background.
+
+They play, resume, cast and download like everything else in the player. A clip whose file is gone shows greyed in its album until it comes back.
+`
+        },
+        {
+            id: 'home-edit',
+            title: 'Naming and Dating a Clip',
+            lede: 'Give a clip a name, fix its date, pick a better picture, add notes.',
+            body: `
+Hover a clip and press the pencil (on a phone, press and hold; with a mouse, right-click). The sheet has:
+
+- **Name**: shows what the file was called. Your name is kept, even after a rescan. **Use the automatic name** goes back.
+- **Date filmed**: says where the date came from. Change it if the camera's clock was wrong; the clip moves to the right month and On this day follows.
+- **Picture**: four frames from the clip. Pick one and it's the picture at once.
+- **Notes**: who's in it, where it was. Notes are searched too.
+
+Admins can edit by default. In Player setup, **Home videos**, an admin can let everyone who can see the clips edit them.
+`
+        },
+        {
+            id: 'home-setup',
+            title: 'Setting Up Home Videos (Admin)',
+            needs: 'admin',
+            lede: 'Add your server\'s home video library or a folder, right from the player.',
+            body: `
+Open **Player setup** (the player's Settings, Libraries) and go to **Home videos**:
+
+- **On Plex or Jellyfin**: a Plex library of the "Other videos" type, or a Jellyfin "Home videos and photos" library, is listed with how many clips it has. **Add it** and it's read at once, with progress on the card.
+- **Folders on disk**: type a folder and SoulSync checks it can read it and how many clips are in it before you add it. Works with or without a media server.
+
+The same lists are in Settings: **Connections** (Home videos libraries, a Scan switch each) and **Library, Folders** (Home videos folders). New clips are picked up after every library scan.
+
+Once there are clips, the **Home videos** library appears. Rename it, split folders off into more home libraries (Kids, Grandparents), and choose who sees each one under **Who sees what**: you may want to switch them off for guests. Home libraries start with **Show in the guide** off; switch it on and the guide gets a Home videos channel.
+`
+        },
+    ]
+});
+
+registerDocsSection({
+    id: 'player-downloads',
+    needs: 'everyone',
+    title: 'Player Downloads',
+    icon: '⬇️',
+    pages: [
+        {
+            id: 'pdl-download',
+            title: 'Downloading Something',
+            lede: 'Keep a movie, a season, an album or a playlist on your phone, or save it to this computer.',
+            body: `
+Every movie, episode, season, show, album, playlist, audiobook and podcast in the player has a **Download** button. It also says where the thing already is: **Waiting**, **60%**, **On Pixel 8** or **Downloaded**.
+
+The button opens the download sheet:
+
+- **Download to**: *This computer* (your browser saves the file) or one of your phones and tablets that has the SoulSync app signed in to your profile.
+- **Quality**: *Original* is the file as it is on the server. Smaller copies (**1080p**, **720p**, **480p** for video, **320**, **256** or **128 kbps** for music) are made by the server first. Each one shows its real size before you commit, and the quality you pick is remembered for next time. A copy never goes above the source: a 720p file only offers 720p and 480p.
+- **Whole things in one go**: a season, a show, an album, a playlist, a book, or a podcast's newest episodes.
+- **Fits**: for a phone, the sheet says how much room is left under its storage limit.
+
+When you pick **This computer**, the server gets the file ready (a smaller copy shows its progress while it's made) and then your browser downloads it. When you pick a phone, the download waits for it: the phone picks it up the next time the app is open and online.
+
+Subtitles and chapter marks come along in a smaller copy, so an offline episode plays like a streamed one.
+`
+        },
+        {
+            id: 'pdl-smart',
+            title: 'Smart Downloads',
+            lede: 'Let the phone keep itself topped up.',
+            body: `
+When you send a show, a playlist or a podcast to a phone, the sheet offers a **Smart download**:
+
+- **Shows**: keep the next 1, 3 or 5 unwatched episodes ready. As you watch, the next ones download on their own. **Delete an episode once it's watched** clears the ones you've seen.
+- **Playlists**: **Keep in step with the playlist**. Songs added later download, songs taken out are removed. Works for your own playlists, mirrored ones and your Discover mixes.
+- **Podcasts**: keep the newest few episodes ready, and delete the ones you've played.
+
+Change or turn off a smart download from the sheet, or from the Downloads page. Turning it off keeps what it already downloaded.
+`
+        },
+        {
+            id: 'pdl-page',
+            title: 'The Downloads Page',
+            lede: 'See and manage what is on each of your devices, from any screen.',
+            body: `
+**Downloads** in the player's sidebar lists your devices at the top, each with how much room it uses and when it was last seen. Pick one to see what's on it, grouped by show, movie, album, playlist, book and podcast, with each item's state: on the phone, downloading, waiting, watched.
+
+From there you can **add the rest** of a season, change a group's **smart settings**, **remove** an item or **remove all** of a group, and cancel something still waiting. Changes reach the device the next time it's online.
+
+**This computer** lists the files you saved from this browser. **Download again** gets one in another quality; **Forget** only takes it off the list (the file stays where your browser saved it).
+
+Plays, positions and watched marks made offline on a phone are sent back when it reconnects, so Continue Watching and your listening history stay right.
+`
+        },
+        {
+            id: 'pdl-admin',
+            title: 'Download Settings (Admin)',
+            needs: 'admin',
+            lede: 'Who may download, and how much work the server does for smaller copies.',
+            body: `
+In the player's **Settings**, under **Downloads**:
+
+- **Members may ask for smaller copies**: off means members download originals only. Admins always can.
+- **Copies made at once**: how many smaller copies the server makes at the same time. Each one keeps a CPU core or the GPU busy (the same encoder the player uses for streaming, so a GPU is used when it works).
+- **Room for smaller copies**: how much disk the copies may use. When it's full, the copies used longest ago go first. A copy is made once per file and quality and shared by everyone who asks for it.
+
+Whether a profile may download at all is set per person on the player's **Users & Downloads** page.
+`
+        },
+        {
+            id: 'pconv-admin',
+            title: 'Converting and the GPU (Admin)',
+            needs: 'admin',
+            lede: 'Video a screen can\'t play is converted as it streams, on the GPU when there is one, and songs a browser can\'t play are converted once and kept. Free, no subscription.',
+            body: `
+In the player's **Settings**, under **Converting**:
+
+- **Converting with** says what the server uses right now: a GPU (NVIDIA, Intel Quick Sync, VA-API for Intel and AMD on Linux, Apple, AMD AMF, or a Raspberry Pi's encoder) or the CPU.
+- **GPU**: **Auto** uses the first GPU that passes a real test encode. Pick one to use only that one, or **Off** for the CPU.
+- **Conversions at once**: players and casts together. Past it, a screen is told the server is busy.
+- **Test GPU** finds the GPU again and runs a real 1080p clip through it: decoded, scaled and encoded on the card. Anything marked off gets another go.
+
+Only what has to change is converted. A picture a screen plays is copied, so an H.264 file with AC3 sound only has its sound converted. The picture is converted when the codec doesn't play, for 10-bit H.264 (anime encodes), when a smaller quality is picked, and when a copied picture is over the quality's bitrate (1080p 8 Mbps, 720p 4 Mbps, 480p 1.5 Mbps).
+
+On a GPU the file is decoded, scaled and encoded on the card. HDR tone mapping and drawn-in subtitles still run on the CPU, with the GPU decoding and encoding. If the GPU fails before a stream starts, that stream runs again on the CPU at once and you only see a slower start. The server tests the GPU again; one that fails is off until you press **Test GPU**, with the reason under **Fell back to the CPU** and on the stream in **Server Activity**. A file the GPU can't decode (10-bit H.264 on NVIDIA) decodes on the CPU from then on, still encoding on the GPU.
+
+**Docker**: Intel and AMD need the card passed in: \`devices: - /dev/dri:/dev/dri\` in docker-compose.yml. The image has the drivers and joins the card's group itself. NVIDIA needs the NVIDIA Container Toolkit on the host and \`runtime: nvidia\` (or the \`deploy\` GPU block); both are in the compose file, commented. On a Raspberry Pi 5 there is no hardware encoder: copies and sound-only conversions are cheap, full conversions are slow.
+
+**Songs a browser can't play**: ALAC, AIFF, WMA, APE, WavPack, DSD and the like are converted once and kept, so they play and seek like any song and start at once next time. Lossless stays lossless (FLAC, same sample rate and bit depth). An AAC .m4a, MP3, FLAC, Opus or WAV is never touched. The first play says **Getting the song ready** for a second or two, and the next songs in the queue are got ready ahead.
+
+- **Songs converted for browsers** says how many are kept and how much room they take. Pick the most it may use (5 GB to start); the songs played longest ago go first.
+- **Empty it** removes every converted song. Each is converted again the next time it plays.
+
+The copies are kept in \`player-cache/songs\` next to SoulSync's databases, never in your music folders, so a read only library is fine. Music apps and the phone app still get the file itself.
+`
+        },
+        {
+            id: 'player-live-tv',
+            needs: 'admin',
+            title: 'Live TV',
+            lede: 'Watch antenna channels from an HDHomeRun tuner or an M3U playlist with XMLTV guide data.',
+            body: `
+Open **Player → Settings → Live TV** to add a tuner or playlist:
+
+- **HDHomeRun**: click **Discover HDHomeRun on network** to find tuners on your LAN automatically, or paste the tuner's IP address. Encrypted DRM channels are hidden automatically, and HDHomeRun's free guide feed is loaded when available.
+- **M3U playlists**: paste a URL or local file path. Channel numbers, logos, groups, and \`tvg-id\` tags are imported and kept in sync when you refresh.
+- **XMLTV guides**: add any \`.xml\` or \`.xml.gz\` guide feed (URL or local file). Channels match automatically by \`tvg-id\`, or you can map them manually.
+
+**Shared tuners**: when several people watch the same channel, SoulSync relays one shared HLS stream instead of taking a second tuner. When the last viewer leaves, the tuner is released automatically.
+`
+        },
+    ]
+});
+
+registerDocsSection({
+    id: 'player-social',
+    needs: 'everyone',
+    title: 'Reactions and Send To',
+    icon: '\u{1F525}',
+    pages: [
+        {
+            id: 'psocial-react',
+            title: 'Reacting While You Watch',
+            lede: 'Tap a reaction at the moment it happens. Everyone else on the server sees it float up when they reach that moment.',
+            body: `
+Press **React** under the picture (or **R** in the web player) and pick one of 18 animated reactions: the quick six, and the rest behind **+**. Yours bursts up the screen and is kept at that moment. A burst of the same reaction is counted once.
+
+- **Other people's reactions** float up the right edge, small, with their name, as playback passes the moment they reacted. Never more than three at once, and never on a jump.
+- **The heat on the seek bar** is a ridge where people reacted. The busiest moments show their reaction above it: click or tap one to go there.
+- **Whose reactions you see**: Settings \u2192 Reactions and sharing: **Everyone's**, **Only mine** or **Off**.
+
+Reactions aren't shown during a watch party (it has its own live ones), on the guide or in trailers. The guest profile takes no part.
+
+Animated emoji: Noto Animated Emoji by Google, CC BY 4.0.
+`
+        },
+        {
+            id: 'psocial-send',
+            title: 'Send To',
+            lede: 'Send someone on this server a title, or one moment in it, with a note.',
+            body: `
+**Send** under the picture sends the moment you're at. **Send to\u2026** in any card's menu sends the whole title (films, shows, episodes, songs, albums, audiobooks, YouTube videos and podcast episodes).
+
+- Pick people, keep **From 1:02:05** or send it **From the start**, add a note (up to 280 characters) and a reaction.
+- It arrives as a notification and on their Home under **Sent to you**. Opening it shows a card with your note and **Play from 1:02:05**. They can send a reaction back.
+- When they play it through you hear about it, unless they turned **Let people know when I've watched what they sent** off.
+- Someone who can't watch it (a rating limit, a hidden library) is left out, and the sheet says so. A kid's profile sends no free text, only the title, the moment and a reaction, and up to 8 sends a day (40 for everyone else). The guest can't send or receive.
+`
+        },
+        {
+            id: 'psocial-comments',
+            title: 'Comments, Replies and Reactions',
+            lede: 'Every title page has a conversation.',
+            body: `
+Comments sit on a title's page, newest first. Each takes reactions (yours is lit; tap one to add or take it back) and replies, one level deep. The author hears about a reply or a reaction. You can delete your own; an admin can take down anyone's. The moments you kept for yourself show under the comments as time chips.
+
+The line above the comments says how many people reacted while watching, with what they reacted most.
+`
+        },
+        {
+            id: 'psocial-reviews',
+            title: 'Ratings and Reviews',
+            lede: 'Half stars on anything you play, and what you thought.',
+            body: `
+**Your rating** is half stars, from \u00bd to 5, on films, shows, seasons, episodes, albums, songs, audiobooks, podcast episodes and YouTube videos. Set it with **Rate** beside **Watchlist** on the title page (it shows your stars once you've rated, \u2605 4\u00bd; click it to change them, arrow keys move half a star, and the rating you gave again takes it back), with **Rate\u2026** in a song's, album's or card's menu, or on the small **Rate it?** card that shows in the corner when you finish something. Songs and albums share their stars with your music apps: rate an album in Symfonium and the player shows the same stars. A music app shows a half star rounded up.
+
+- Point at a bar under the score (or tap it) to read it: \u201c12 people gave 4\u2605\u201d.
+- **On your server** sits beside TMDB, IMDb and the rest: the average of everyone here who rated it. Click it to go to the reviews.
+- **Reviews on your server** is a section on the title page: the score, how the stars fall, your review on top, then everyone else's, **Newest**, **Most helpful** or **Friends first** (people you've sent something to, had something from, or watched a party with).
+- A review is your stars plus words if you like (up to 5000 characters). Tick **Has spoilers** and it stays blurred until someone taps it. Tick **Only me** and nobody else reads it (your stars still count in the server score). You can change it or delete it any time; an edit says so.
+- Reviews take reactions and replies like comments, and a **Helpful** tap from anyone but the author. You hear about replies, reactions and helpful taps, and when someone reviews something you sent them. Both are switches in Settings \u2192 Notifications.
+- **Your ratings** in the sidebar lists everything you rated, newest or by your stars, one kind at a time. Movies and TV sort by **My rating** or **Server rating** too.
+- Home has a quiet **Reviewed on your server** row with what people said lately. It isn't there when nobody reviewed anything.
+- The **Rate it?** card only shows when you played something through, once per title, never when you already rated it, and goes by itself. **Don't ask me** turns it off; Settings \u2192 Reactions and sharing turns it back on.
+- Your high ratings of songs and albums count toward your mixes and recommendations; low ones count against the artist.
+
+Only titles you can see show reviews, the same rules as comments. A kid's profile rates with stars only, unless an admin turns on words for kids. The guest reads reviews but can't rate or write. An admin can take down any shared review.
+`
+        },
+    ]
+});
+
+registerDocsSection({
+    id: 'player-people',
+    needs: 'everyone',
+    title: 'People Pages',
+    icon: '\u{1F3AD}',
+    pages: [
+        {
+            id: 'ppeople-page',
+            title: 'An Actor or Director\u2019s Page',
+            lede: 'Click anyone in a cast or crew row and their page opens, in the browser, on a phone and on a TV.',
+            body: `
+What you have of theirs shows first, then the rest fills in from TMDB.
+
+- **Up next for you**: their titles in your library you haven't finished, the ones you're part way through first.
+- **Known for**, then **Photos**: every photo TMDB has. Click one and it opens full screen; arrows (or left and right on a remote, or a swipe) go through them.
+- **In their films**: scenes they're tagged in on TMDB and the backdrops of their best-known titles you own.
+- **Filmography**: a tab per department (Acting, Directing, Writing, Production\u2026), sorted **Newest**, **Oldest**, **Most popular** or **Best rated**, and filtered to **In your library**, **Not yet**, **Movies** or **TV**. Upcoming titles say when they're coming. A title you don't own has **Request** in its menu, the same request as on its own page, with your profile's rules.
+- **Works often with**: the people on two or more of their titles in your library, each a link to their own page.
+- **Career**: born, age, birthplace, years active, how many movies and shows, their best rated work (on enough votes to mean something) and what's coming up, with links out to IMDb, Wikipedia and their socials.
+- **Follow** puts them on your video Watchlist: their new work is added as it's announced. It needs the right to download.
+
+A kid's profile only sees what its rating limit allows, photos from those titles included.
+`
+        },
+    ]
+});
+
+registerDocsSection({
+    id: 'player-notifications',
+    needs: 'everyone',
+    title: 'Player Notifications',
+    icon: '🔔',
+    pages: [
+        {
+            id: 'pnotify-what',
+            title: 'What You Hear About',
+            lede: 'The bell at the top of the player, and your phone, tell you what is new for you. Only what is new for you.',
+            body: `
+The **bell** in the player's header shows how many notifications you haven't read. Click it for the list: each one opens what it's about and counts as read. **Mark all read** clears the count, and the **x** on a row dismisses it.
+
+Each kind is a switch in **Settings → Notifications**, and your phone app reads the same switches:
+
+| Kind | When | On to start |
+|---|---|---|
+| **New episodes** | A new episode of a show you're watching (you played an episode in the last 120 days, or it's on your watchlist). Never more than one a day per show: a second episode the same day turns it into "3 new episodes of …". | Yes |
+| **Featured films** | A well-reviewed film arrives in the library. TMDB has to rate it 7.0 or better and the other scores SoulSync has (IMDb, Rotten Tomatoes, Metacritic) have to agree. Never more than 3 a week. Turn on **Also films not in your library** to hear about the best of what's just out in cinemas too. | Yes |
+| **From your watchlist** | Something on your watchlist is ready to play. | Yes |
+| **Your requests** | Something you asked for is ready, or it was declined. | Yes |
+| **Season premieres** | A new season of a show you've watched starts in the next few days, and again when episode 1 lands. | Yes |
+| **Leaving soon** | Something you started is on the server's Shelf Life list to make room. | No |
+| **Downloads ready** | A smart download finished on your phone. Each phone can turn this off for itself. | Yes |
+| **Watch party invites** | Someone scheduled a watch party, or asked you to one. | Yes |
+| **Messages from the admin** | A message sent from Server Activity. These always come through. | Always |
+| **New music** | A new album from an artist you've played a lot lately. | No |
+| **Memories** | Home videos filmed on this day in past years, once a day at the time you pick. | No |
+
+Nothing is ever about a title your profile can't see: hidden libraries and rating limits apply to notifications too.
+
+> [!TIP]
+> **Send test** in Settings → Notifications shows you what one looks like, in the bell and on your phone.
+`
+        },
+        {
+            id: 'pnotify-when',
+            title: 'Quiet Hours and the Daily Digest',
+            lede: 'Hear about things when it suits you.',
+            body: `
+- **Quiet hours**: nothing arrives between the two times you set, on your own clock. What came in overnight arrives when quiet hours end. Messages from the admin still come through.
+- **Daily digest**: one notification a day, at the time you pick, with everything new instead of one each. Watch party invites and messages from the admin still come straight away.
+
+**Browser notifications**: the web player can also pop notifications up while it's in a background tab. Turn them on from **Settings → Notifications → Browser notifications**; your browser asks once. If you said no before, allow notifications for this site in your browser's site settings.
+
+**On your phone**: the SoulSync app checks for new ones every 15 minutes or so, and whenever you open it. Android asks once for permission, from the app's notification settings. Each kind has its own channel, so Android's own notification settings can tune them too.
+`
+        },
+        {
+            id: 'pnotify-admin',
+            title: 'For Admins',
+            lede: 'One automation keeps everyone up to date.',
+            body: `
+The **Player Notifications** automation runs every 5 minutes. Each run reads only what changed since the last one (new files, new albums, airing dates), so it costs next to nothing. Its first run only marks where it starts: turning it on never sends anyone the whole library.
+
+A message you send to someone's screen from **Server Activity** is kept in their notifications too, so a phone in a pocket sees it later.
+`
+        },
+    ]
+});

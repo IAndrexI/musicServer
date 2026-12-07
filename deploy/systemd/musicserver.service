@@ -1,0 +1,22 @@
+[Unit]
+Description=musicServer (SoulSync + Integrated Soulseek)
+After=network-online.target jellyfin.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=musicserver
+Group=media
+WorkingDirectory=/opt/musicserver
+Environment="PYTHONPATH=/opt/musicserver"
+Environment="SOULSYNC_CONFIG_PATH=/opt/musicserver/config/config.json"
+Environment="JELLYFIN_URL=http://127.0.0.1:8096"
+Environment="EMBEDDED_SOULSEEK_ENABLED=true"
+ExecStart=/opt/musicserver/.venv/bin/gunicorn --config /opt/musicserver/gunicorn.conf.py wsgi:application
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

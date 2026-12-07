@@ -1,0 +1,123 @@
+{
+  "musicbrainz": {
+    "base_url": "https://musicbrainz.org/ws/2",
+    "request_interval": 1.05,
+    "embed_tags": true
+  },
+  "active_media_server": "jellyfin",
+  "spotify": {
+    "client_id": "",
+    "client_secret": "",
+    "redirect_uri": "http://127.0.0.1:8888/callback"
+  },
+  "tidal": {
+    "client_id": "",
+    "client_secret": "",
+    "redirect_uri": "http://127.0.0.1:8889/tidal/callback"
+  },
+  "plex": {
+    "base_url": "",
+    "token": "",
+    "auto_detect": true
+  },
+  "jellyfin": {
+    "base_url": "http://jellyfin:8096",
+    "api_key": "",
+    "auto_detect": true
+  },
+  "navidrome": {
+    "base_url": "",
+    "username": "",
+    "password": "",
+    "auto_detect": true
+  },
+  "music_assistant": {
+    "base_url": "",
+    "token": "",
+    "source_instance": "",
+    "auto_detect": true
+  },
+  "download_source": {
+    "max_mb_per_minute": 0
+  },
+  "soulseek": {
+    "slskd_url": "http://127.0.0.1:5030",
+    "api_key": "",
+    "download_path": "/app/downloads",
+    "transfer_path": "/app/Transfer",
+    "embedded": {
+      "enabled": true,
+      "host": "127.0.0.1",
+      "port": 5030,
+      "listen_port": 50300,
+      "username": "",
+      "password": "",
+      "share_library": false,
+      "auto_restart": true,
+      "app_dir": "/app/data/slskd"
+    },
+    "observed_speed_fallback_enabled": false,
+    "min_observed_download_speed_kbps": 250,
+    "search_timeout": 60,
+    "search_timeout_buffer": 15
+  },
+  "logging": {
+    "path": "logs/app.log",
+    "level": "INFO"
+  },
+  "database": {
+    "path": "database/music_library.db",
+    "max_workers": 5
+  },
+  "metadata_enhancement": {
+    "enabled": true,
+    "embed_album_art": true,
+    "single_to_album": false
+  },
+  "file_organization": {
+    "enabled": true,
+    "auto_disambiguation": true,
+    "_template_variables": "Available: $artist, $albumartist, $artistletter, $album, $albumtype, $atypes, $title, $track, $disc, $year, $playlist, $quality (filename only)",
+    "templates": {
+      "album_path": "$albumartist/$album ($year)/$track - $title",
+      "single_path": "$artist/$title ($year)/$track - $title",
+      "compilation_path": "Various Artists/$album ($year)/$track - $artist - $title",
+      "playlist_path": "Playlists/$playlist/$artist - $title",
+      "podcast_path": "$show/Season $season/$title"
+    }
+  },
+  "podcasts": {
+    "download_path": "/app/podcasts"
+  },
+  "import": {
+    "staging_path": "./Staging",
+    "replace_lower_quality": false,
+    "folder_artist_override": true
+  },
+  "lossy_copy": {
+    "enabled": false,
+    "bitrate": "320",
+    "downsample_hires": false
+  },
+  "playlist_sync": {
+    "create_backup": false
+  },
+  "listenbrainz": {
+    "token": ""
+  },
+  "features": {
+    "_comment": "library_v2 is retained only for config compatibility. Library V2 is now the non-disableable native catalogue and repair engine; false is ignored with a migration warning.",
+    "library_v2": true
+  },
+  "image_cache": {
+    "enabled": true,
+    "thumbnails": false,
+    "max_cache_mb": 2048,
+    "ttl_seconds": 2592000,
+    "max_download_mb": 15,
+    "fetch_timeout": 10,
+    "variant_grid_px": 240,
+    "variant_card_px": 480,
+    "variant_hero_px": 1200
+  }
+}
