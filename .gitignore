@@ -73,9 +73,9 @@ database/player-cache/
 # musicServer local runtime & test ignores
 .venv/
 venv/
-music/
-jellyfin/
-data/slskd/
+/music/
+/jellyfin/
+/data/slskd/
 config/config.json
 .env
 __pycache__/
