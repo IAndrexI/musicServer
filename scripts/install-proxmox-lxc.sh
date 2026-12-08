@@ -21,7 +21,22 @@ apt-get update
 apt-get install -y --no-install-recommends \
   ca-certificates curl gnupg git python3 python3-venv python3-dev \
   build-essential ffmpeg flac libchromaprint-tools libarchive-tools \
-  sqlite3 unzip nodejs npm
+  sqlite3 unzip
+
+# 0. Ensure Node.js 24+ (for Vite 8 WebUI build) and Deno (for yt-dlp YouTube extraction)
+NODE_MAJOR=0
+if command -v node >/dev/null 2>&1; then
+  NODE_MAJOR="$(node -v | sed -E 's/^v([0-9]+).*/\1/')"
+fi
+if [[ "$NODE_MAJOR" -lt 20 ]]; then
+  apt-get remove -y nodejs npm || true
+  curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
+  apt-get install -y --no-install-recommends nodejs
+fi
+
+if ! command -v deno >/dev/null 2>&1; then
+  curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s -- -y
+fi
 
 # 1. Shared media group & /srv/music
 groupadd -f media
